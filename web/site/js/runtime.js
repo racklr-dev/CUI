@@ -158,5 +158,72 @@ export async function loadModule(source, hooks = {}) {
       const p = x.inst_pixels(inst), w = x.inst_pixel_width(inst), h = x.inst_pixel_height(inst);
       return { w, h, data: new Uint8ClampedArray(mem.buffer, p, w * h * 4) };
     },
+    /* The semantic tree of one instance, as plain objects. Empty when the
+     * module was built without CUI_ACCESSIBILITY. */
+    semantics(inst) {
+      if (!x.inst_sem_count) return [];
+      const n = x.inst_sem_count(inst), out = [];
+      for (let i = 0; i < n; i++) {
+        const name = x.inst_sem_name(inst, i), value = x.inst_sem_value(inst, i), test = x.inst_sem_test_id(inst, i);
+        const b = x.inst_sem_bounds(inst, i);
+        out.push({ id: x.inst_sem_id(inst, i).toString(), role: x.inst_sem_role(inst, i), state: x.inst_sem_state(inst, i),
+                   bounds: b ? [b[0], b[1], b[2], b[3]] : [0, 0, 0, 0],
+                   name: name ? str(name) : null, value: value ? str(value) : null, test_id: test ? str(test) : null });
+      }
+      return out;
+    },
+    /* Drive the tree through CUI's own handlers: action 0 activate, 1 focus,
+     * 2 set value, 3 text edit. Returns false when the node is unknown or disabled. */
+    semPerform(inst, id, action, text, value) {
+      if (!x.inst_sem_perform) return false;
+      return x.inst_sem_perform(inst, BigInt(id), action, text ? cstr(text) : 0, value || 0) !== 0;
+    },
+    click(inst, id) { return this.semPerform(inst, id, 0, null, 0); },
+    fill(inst, id, text) { return this.semPerform(inst, id, 3, text, 0); },
   };
+}
+
+/* CUI roles as ARIA roles for the hidden DOM mirror. */
+const ARIA_ROLE = { 1: 'group', 2: 'label', 3: 'button', 4: 'textbox', 5: 'checkbox', 6: 'switch',
+                    7: 'slider', 8: 'tab', 9: 'tabpanel', 10: 'combobox', 11: 'listitem', 12: 'dialog',
+                    13: 'menuitem', 14: 'separator', 15: 'link', 16: 'table', 17: 'row', 18: 'cell' };
+
+/* Builds (or refreshes) the hidden DOM mirror of one instance's semantic tree
+ * inside container, so screen readers and Playwright see real roles, names and
+ * test ids, and installs window.__cui for deterministic dispatch. The mirror
+ * is not aria-hidden: it is the accessibility surface. Call it after each
+ * frame, or when the tree changes. */
+export function ensureSemantics(api, inst, container) {
+  let root = container.querySelector('#cui-a11y');
+  if (!root) {
+    root = document.createElement('div');
+    root.id = 'cui-a11y';
+    root.setAttribute('role', 'application');
+    container.appendChild(root);
+  }
+  root.textContent = '';
+  for (const n of api.semantics(inst)) {
+    const tag = n.role === 4 ? 'input' : n.role === 3 ? 'button' : 'div';
+    const el = document.createElement(tag);
+    el.setAttribute('role', ARIA_ROLE[n.role] || 'generic');
+    if (n.name) el.setAttribute('aria-label', n.name);
+    if (n.test_id) el.setAttribute('data-testid', n.test_id);
+    el.setAttribute('aria-disabled', (n.state & 8) ? 'false' : 'true');
+    if (n.role === 5 && (n.state & 1)) el.setAttribute('aria-checked', 'true');
+    if (n.value !== null) el.setAttribute('value', n.value);
+    el.style.position = 'absolute';
+    el.style.left = n.bounds[0] + 'px';
+    el.style.top = n.bounds[1] + 'px';
+    el.style.width = n.bounds[2] + 'px';
+    el.style.height = n.bounds[3] + 'px';
+    root.appendChild(el);
+  }
+  if (typeof window !== 'undefined') {
+    window.__cui = window.__cui || {};
+    window.__cui.tree = () => api.semantics(inst);
+    window.__cui.click = (id) => api.click(inst, id);
+    window.__cui.fill = (id, text) => api.fill(inst, id, text);
+    window.__cui.enableSemantics = () => ensureSemantics(api, inst, container);
+  }
+  return root;
 }

@@ -220,6 +220,7 @@ void cui_gap(cui_ctx *ui, float size) {
 }
 
 void cui_separator(cui_ctx *ui) {
+    cui__sem_record(ui, cui_make_id(ui, "separator"), CUI_ROLE_SEPARATOR, NULL, CUI_SEM_ENABLED, NULL);
     int cur = cui__current(ui);
     bool row = cur >= 0 && ui->nodes[cur].dir == CUI_ROW;
     int i = cui__leaf(ui, 0, row ? CUI_PX(1) : CUI_FILL, row ? CUI_FILL : CUI_PX(1));

@@ -194,6 +194,24 @@ EXPORT(inst_wants_keyboard) int inst_wants_keyboard(web_inst *in) { return cui_w
  * because browsers open the IME candidate window only at a focused DOM input. */
 EXPORT(inst_text_rect) const float *inst_text_rect(web_inst *in) { return in->caret_live ? in->caret : NULL; }
 
+/* ---- accessibility: the semantic tree, for the page's DOM mirror and
+ * window.__cui. Scalar getters so the page needs no struct offsets. ---- */
+#ifdef CUI_ACCESSIBILITY
+EXPORT(inst_sem_count) int inst_sem_count(web_inst *in) { return (int)in->ui->sem_count; }
+EXPORT(inst_sem_id) uint64_t inst_sem_id(web_inst *in, int i) { return in->ui->sem[i].id; }
+EXPORT(inst_sem_role) int inst_sem_role(web_inst *in, int i) { return (int)in->ui->sem[i].role; }
+EXPORT(inst_sem_state) int inst_sem_state(web_inst *in, int i) { return in->ui->sem[i].state; }
+EXPORT(inst_sem_bounds) const float *inst_sem_bounds(web_inst *in, int i) { return in->ui->sem[i].bounds; }
+EXPORT(inst_sem_name) const char *inst_sem_name(web_inst *in, int i) { return in->ui->sem[i].name; }
+EXPORT(inst_sem_value) const char *inst_sem_value(web_inst *in, int i) { return in->ui->sem[i].value; }
+EXPORT(inst_sem_test_id) const char *inst_sem_test_id(web_inst *in, int i) { return in->ui->sem[i].test_id; }
+EXPORT(inst_sem_perform) int inst_sem_perform(web_inst *in, uint64_t id, int action, const char *text, double value) {
+    return cui_semantics_perform(in->ui, id, (cui_action)action, text, value) ? 1 : 0;
+}
+#else
+EXPORT(inst_sem_count) int inst_sem_count(web_inst *in) { (void)in; return 0; }
+#endif
+
 EXPORT(inst_mouse_move) void inst_mouse_move(web_inst *in, float x, float y) { cui_input_mouse_move(in->ui, x, y); }
 EXPORT(inst_mouse_button) void inst_mouse_button(web_inst *in, int b, int down) { cui_input_mouse_button(in->ui, (cui_mouse_button)b, down != 0); }
 EXPORT(inst_mouse_leave) void inst_mouse_leave(web_inst *in) { cui_input_mouse_leave(in->ui); }

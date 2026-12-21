@@ -6,6 +6,8 @@ What changed in CUI, newest first. Every component mentioned here runs live in t
 
 ### Added
 
+- **An accessibility tree.** Behind the `CUI_ACCESSIBILITY` compile option (on by default), every built-in widget records its role, name, state, bounds and optional `test_id` each frame; `cui_semantics_snapshot` copies the tree, `cui_semantics_perform` drives it through the component's own handlers, `cui_set_accessibility_provider` hands the whole tree to a host each frame, `cui_semantics_test_id` tags the next node for Playwright and dogtail, `cui_semantics_record` covers custom widgets, and `cui_accessibility_serve` exposes the tree over an AF_UNIX socket to the Rust AT-SPI adapter in `tools/cui-atspi-adapter`. The core stays dependency-free C99. See [Accessibility](docs/accessibility.md).
+
 - Tabs take `.badges`, a short text such as a count in a pill after each label, and `.size` (`CUI_SIZE_SM`, `CUI_SIZE_MD` or `CUI_SIZE_LG`). See [Tabs](docs/components.md#tabs) ([#225](https://github.com/yappologistic/CUI/pull/225)).
 - The trace viewer's result says which lane is under the pointer (`hovered_track`), and the trace viewer's and the flame graph's give the time under it (`has_hover_time`, `hover_time`), also over empty space and the ruler, for a crosshair or a readout of your own. See [Trace viewer](docs/components-more.md#trace-viewer) and [Flame graph](docs/components-more.md#flame-graph) ([#224](https://github.com/yappologistic/CUI/pull/224)).
 - `.gutter_width` sets the width of the trace viewer's column of lane names in points, for names longer than the default 150 points (96 below 560 wide); the plot keeps at least 80 points. See [Trace viewer](docs/components-more.md#trace-viewer) ([#223](https://github.com/yappologistic/CUI/pull/223)).

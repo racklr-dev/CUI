@@ -873,6 +873,7 @@ static void cui__modal_end(cui_ctx *ui, int kind) {
 }
 
 bool cui_dialog_begin(cui_ctx *ui, const char *title, bool *open, const cui_dialog_opts *o) {
+    cui__sem_record(ui, cui_make_id(ui, title), CUI_ROLE_DIALOG, title, CUI_SEM_ENABLED, NULL);
     cui_dialog_opts d;
     memset(&d, 0, sizeof d);
     if (!o) o = &d;

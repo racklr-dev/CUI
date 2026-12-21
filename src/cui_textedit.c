@@ -867,6 +867,7 @@ int cui__text_field(cui_ctx *ui, cui_id id, char *buf, size_t cap, const cui_inp
     memset(&d, 0, sizeof d);
     if (!o) o = &d;
     if (!buf || cap == 0) return 0;
+    bool sem_set = false;   /* a semantic SET_VALUE or TEXT_EDIT landed in buf this frame */
     bool unshaped = ui->text_unshaped;
     ui->text_unshaped = true;
     bool disabled = o->disabled || cui_is_disabled(ui);
@@ -888,6 +889,16 @@ int cui__text_field(cui_ctx *ui, cui_id id, char *buf, size_t cap, const cui_inp
     /* the text area itself takes focus; clicks on padding also land on the field */
     cui_interact rf = cui__interact(ui, id, CUI_IF_FOCUSABLE | CUI_IF_TEXT | CUI_IF_DRAG);
     cui_pop_disabled(ui);
+    cui__sem_record(ui, id, CUI_ROLE_TEXT_BOX, o->placeholder,
+                    (uint8_t)((disabled ? 0 : CUI_SEM_ENABLED) | (ui->focus == id ? CUI_SEM_FOCUSED : 0)), NULL);
+    if (ui->sem_count) ui->sem[ui->sem_count - 1].value = buf;   /* the field's contents are its value */
+    { const char *sa; double sv; int sa_act = cui__sem_poll(ui, id, &sa, &sv);
+      if (sa_act == CUI_ACT_TEXT_EDIT || sa_act == CUI_ACT_SET_VALUE) {
+          snprintf(buf, cap, "%s", sa);
+          e->cursor = (int)strlen(buf);
+          e->anchor = e->cursor;
+          sem_set = true;
+      } }
     if (rf.hovered) cui__set_cursor(ui, CUI_CURSOR_TEXT);
     bool was_focused = ui->focus == id;
     float size = cui__fs(ui, o->size == CUI_SIZE_SM ? ui->theme.text_sm : ui->theme.text_body);
@@ -1063,6 +1074,7 @@ int cui__text_field(cui_ctx *ui, cui_id id, char *buf, size_t cap, const cui_inp
     }
     ui->last_id = id;
     ui->text_unshaped = unshaped;
+    if (sem_set) flags |= CUI_CHANGED;
     return flags;
 }
 

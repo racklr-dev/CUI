@@ -282,6 +282,7 @@ void cui_destroy(cui_ctx *ui) {
     cui__free(ui, ui->focus_order);
     cui__free(ui, ui->prev_focus_order);
     cui__free(ui, ui->focus_scope_stack);
+    cui__sem_destroy(ui);
     cui__free(ui, ui->dl.vtx);
     cui__free(ui, ui->dl.idx);
     cui__free(ui, ui->dl.cmd);
@@ -1126,6 +1127,7 @@ void cui_begin_frame(cui_ctx *ui, float dt) {
      * which draws from (float)ui->time, would stop. An idle hour expires every timer anyway. */
     if (dt > 3600.0f) dt = 3600.0f;
     ui->in_frame = true;
+    cui__sem_begin_frame(ui);   /* the semantic tree is per frame: reset before widgets record */
     ui->dt = CUI_MIN(dt, 0.25f);
     /* After a frame that asked for no other the host could sleep until input came, and a dt
      * longer than a frame at 20 Hz is that rest. A transition that starts now (a hover fade, a
@@ -1210,6 +1212,7 @@ void cui_end_frame(cui_ctx *ui) {
 
     cui__layout(ui);
     cui__paint(ui);
+    cui__sem_end_frame(ui);   /* bounds from this frame's layout, then the tree to the host */
 
     ui->edit_prev = ui->edit != NULL;
     /* caret blink, tooltips and toasts ask for wakeups through ui->wakeup */
