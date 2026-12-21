@@ -1,7 +1,7 @@
 // A live CUI canvas: one wasm instance, one cui_ctx, real input, drawn with
 // WebGL2 (the port of the OpenGL renderer) or the software rasterizer.
 
-import { loadModule } from './runtime.js';
+import { loadModule, ensureSemantics } from './runtime.js';
 import { GLRenderer } from './gl.js';
 
 // cui_key values (include/cui/cui.h)
@@ -14,6 +14,10 @@ for (let i = 0; i < 26; i++) KEYS['Key' + String.fromCharCode(65 + i)] = 15 + i;
 for (let i = 0; i < 10; i++) { KEYS['Digit' + i] = 41 + i; KEYS['Numpad' + i] = 41 + i; }
 for (let i = 1; i <= 12; i++) KEYS['F' + i] = 55 + i;
 const CURSORS = ['default', 'pointer', 'text', 'ew-resize', 'ns-resize', 'move', 'not-allowed'];
+// Test mode: ?a11y=1 in the hash query mirrors the semantic tree into a DOM
+// subtree next to the canvas and installs window.__cui, so Playwright and
+// screen readers see the widgets (see web/site/js/runtime.js ensureSemantics).
+const A11Y = () => ((location.hash.split('?')[1]) || '').includes('a11y=1');
 // browser shortcuts that keep working while a preview has focus
 const PASS = new Set(['F5', 'F11', 'F12']);
 const PASS_CTRL = new Set(['KeyR', 'KeyT', 'KeyW', 'KeyL', 'Tab', 'PageUp', 'PageDown']);
@@ -257,6 +261,7 @@ export class Preview {
     // smoothed: the browser clock is coarse at this scale
     this.stats.build = this.frames ? this.stats.build * 0.8 + x.inst_build_ms(this.inst) * 0.2 : x.inst_build_ms(this.inst);
     this.paint(true);
+    if (A11Y() && this.opts.container) ensureSemantics(this.mod, this.inst, this.opts.container);
     this.animating = !!x.inst_needs_redraw(this.inst);
     const w = x.inst_next_wakeup(this.inst);
     this.wakeAt = w >= 0 ? now + w * 1000 / settings.speed : 0;

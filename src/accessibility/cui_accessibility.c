@@ -13,6 +13,7 @@
  * compiled and no component records anything. */
 #include "../cui_internal.h"
 #include "cui/cui_accessibility.h"
+#include <unistd.h>
 #include "cui_a11y_wire.h"
 
 #include <errno.h>
