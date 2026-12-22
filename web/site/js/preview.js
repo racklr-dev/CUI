@@ -257,11 +257,13 @@ export class Preview {
     const dt = this.last ? Math.min((now - this.last) / 1000, 0.25) : 1 / 60;
     this.last = now;
     this.dirty = false;
+    const scr0 = x.web_dbg_screen ? x.web_dbg_screen() : 0;
     x.inst_frame(this.inst, dt * settings.speed, this.gl ? 0 : 1);
+    if (x.web_dbg_screen && x.web_dbg_screen() !== scr0) { this.dirty = true; schedule(); }
     // smoothed: the browser clock is coarse at this scale
     this.stats.build = this.frames ? this.stats.build * 0.8 + x.inst_build_ms(this.inst) * 0.2 : x.inst_build_ms(this.inst);
     this.paint(true);
-    if (A11Y() && this.opts.container) ensureSemantics(this.mod, this.inst, this.opts.container);
+    if (A11Y() && this.opts.container) { if (typeof window !== "undefined") { window.__cui = window.__cui || {}; window.__cui.poke = () => this.poke(); window.__cui.dbgvis = () => ({vis:this.visible, dirty:this.dirty, disposed:this.disposed, hasInst:!!this.inst, frames:this.frames}); } ensureSemantics(this.mod, this.inst, this.opts.container); }
     this.animating = !!x.inst_needs_redraw(this.inst);
     const w = x.inst_next_wakeup(this.inst);
     this.wakeAt = w >= 0 ? now + w * 1000 / settings.speed : 0;

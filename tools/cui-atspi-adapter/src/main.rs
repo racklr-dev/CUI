@@ -16,7 +16,9 @@ struct Activation(Arc<Mutex<Shared>>);
 impl accesskit::ActivationHandler for Activation {
     fn request_initial_tree(&mut self) -> Option<accesskit::TreeUpdate> {
         let g = self.0.lock().unwrap();
-        Some(build_update(&g.nodes))
+        /* Empty snapshot: stay Pending until a real tree arrives, so
+         * accesskit_consumer never sees a root id missing from the nodes. */
+        if g.nodes.is_empty() { None } else { Some(build_update(&g.nodes)) }
     }
 }
 
@@ -25,9 +27,9 @@ impl accesskit::ActionHandler for Action {
     fn do_action(&mut self, req: accesskit::ActionRequest) {
         let mut g = self.0.lock().unwrap();
         let (action, value) = match req.action {
-            accesskit::Action::Click => (0u32, 0f64),
-            accesskit::Action::Increment => (2, 1.0),
-            accesskit::Action::Decrement => (2, -1.0),
+            accesskit::Action::Click => (2u32, 0f64),      /* CUI_SEMANTIC_ACTIVATE */
+            accesskit::Action::Increment => (4, 1.0),     /* CUI_SEMANTIC_INCREMENT */
+            accesskit::Action::Decrement => (8, -1.0),    /* CUI_SEMANTIC_DECREMENT */
             _ => return,
         };
         write_act(&mut g.out, req.target.0, action, value, "");

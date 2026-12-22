@@ -27,7 +27,7 @@ int cui_app_run_with_backdrop(const cui_app_desc *desc, cui_window_backdrop back
     return cui_app_run(desc, frame, user);
 }
 
-int web_content_count(void) { return app_frame ? 1 : 0; }
+EXPORT(web_content_count) int web_content_count(void) { return app_frame ? 1 : 0; }
 const char *web_content_name(int i) { (void)i; return app_desc.title ? app_desc.title : "CUI"; }
 float web_content_width(int i) { (void)i; return app_desc.width ? (float)app_desc.width : 1080.0f; }
 float web_content_height(int i) { (void)i; return app_desc.height ? (float)app_desc.height : 720.0f; }

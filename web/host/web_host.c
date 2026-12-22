@@ -206,7 +206,8 @@ EXPORT(inst_sem_name) const char *inst_sem_name(web_inst *in, int i) { return in
 EXPORT(inst_sem_value) const char *inst_sem_value(web_inst *in, int i) { return in->ui->sem[i].value; }
 EXPORT(inst_sem_test_id) const char *inst_sem_test_id(web_inst *in, int i) { return in->ui->sem[i].test_id; }
 EXPORT(inst_sem_perform) int inst_sem_perform(web_inst *in, uint64_t id, int action, const char *text, double value) {
-    return cui_semantics_perform(in->ui, id, (cui_action)action, text, value) ? 1 : 0;
+    cui_semantic_request req = { id, (cui_semantic_action)action, text, value };
+    return cui_accessibility_perform(in->ui, &req) ? 1 : 0;
 }
 #else
 EXPORT(inst_sem_count) int inst_sem_count(web_inst *in) { (void)in; return 0; }

@@ -6,7 +6,7 @@
  * adapter. Actions arrive as pending requests in a small ring; a component
  * polls its own id with cui__sem_poll and runs its normal click, focus or
  * text handler, so a semantic activate behaves like the real thing. A
- * disabled widget is rejected by cui_semantics_perform before it queues, as
+ * disabled widget is rejected by cui_accessibility_perform before it queues, as
  * a disabled click is.
  *
  * Built behind CUI_ACCESSIBILITY; with the option off this file is not
@@ -23,9 +23,16 @@
 #include <unistd.h>
 
 /* ---- pending actions: a small ring, drained by the component that owns id ---- */
-typedef struct { uint64_t id; cui_id widget; cui_action action; char text[64]; double value; } cui__sem_act;
+typedef struct { uint64_t id; cui_id widget; cui_semantic_action action; char text[64]; double value; } cui__sem_act;
 #define CUI_SEM_ACTS 16
 static cui__sem_act sem_acts[CUI_SEM_ACTS];
+int g_dbg_sid0 = -1;
+int g_dbg_poll_hit = -1;
+int g_dbg_poll_widget = -1;
+#define EXPORT(name) __attribute__((export_name(#name)))
+EXPORT(web_dbg_poll) int web_dbg_poll(void){ return g_dbg_poll_widget; }
+int g_dbg_perform_widget = -1;
+EXPORT(web_dbg_perform) int web_dbg_perform(void){ return g_dbg_perform_widget; }
 static int sem_act_n, sem_act_head;
 
 void cui__sem_destroy(cui_ctx *ui) {
@@ -46,7 +53,7 @@ void cui__sem_begin_frame(cui_ctx *ui) {
 
 /* Record one node. The semantic id is the component's cui_id mixed with its
  * test_id, so the same widget keeps the same id frame after frame. */
-void cui__sem_record(cui_ctx *ui, cui_id widget, cui_role role, const char *name, uint8_t state, const char *test_id) {
+void cui__sem_record(cui_ctx *ui, cui_id widget, cui_semantic_role role, const char *name, uint8_t state, const char *test_id) {
     if (ui->sem_count == ui->sem_cap) {
         ui->sem_cap = ui->sem_cap ? ui->sem_cap * 2 : 32;
         ui->sem = cui__realloc(ui, ui->sem, (size_t)ui->sem_cap * sizeof *ui->sem);
@@ -64,55 +71,63 @@ void cui__sem_record(cui_ctx *ui, cui_id widget, cui_role role, const char *name
     n->name = name;
     n->value = NULL;
     n->test_id = tid;
-    ui->sem_ids[ui->sem_count] = widget;
+    ui->sem_ids[ui->sem_count] = widget; g_dbg_sid0 = (int)widget;
     ui->sem_count++;
     ui->sem_test_id = NULL;   /* one shot, like a tooltip */
 }
 
 /* Take the pending action for widget, if any. Returns the action, or -1. */
+int g_dbg_poll_called = 0; int g_dbg_poll_arg = -1;
+EXPORT(web_dbg_pollarg) int web_dbg_pollarg(void){ return g_dbg_poll_arg; }
+EXPORT(web_dbg_sid0) int web_dbg_sid0(void){ return g_dbg_sid0; }
+int g_dbg_screen = -99;
+EXPORT(web_dbg_screen) int web_dbg_screen(void){ return g_dbg_screen; }
+EXPORT(web_dbg_pollhit) int web_dbg_pollhit(void){ return g_dbg_poll_hit; }
 int cui__sem_poll(cui_ctx *ui, cui_id widget, const char **text, double *value) {
-    (void)ui;
+    (void)ui; g_dbg_poll_called++; g_dbg_poll_arg = (int)widget;
     for (int i = 0; i < sem_act_n; i++) {
         int k = (sem_act_head + i) % CUI_SEM_ACTS;
-        if (sem_acts[k].widget == widget) {
+        if (sem_acts[k].widget == widget) { g_dbg_poll_hit = k;
             if (text) *text = sem_acts[k].text;
             if (value) *value = sem_acts[k].value;
+            int act = sem_acts[k].action;
             sem_acts[k].widget = 0;
             sem_acts[k].id = 0;
             if (sem_act_head == k) sem_act_head = (sem_act_head + 1) % CUI_SEM_ACTS;
             sem_act_n--;
-            return sem_acts[k].action;
+            return act;
         }
     }
     return -1;
 }
 
-bool cui_semantics_perform(cui_ctx *ui, uint64_t node_id, cui_action action, const char *text, double value) {
+bool cui_accessibility_perform(cui_ctx *ui, const cui_semantic_request *request) {
+    if (!request) return false;
     for (int i = 0; i < ui->sem_count; i++) {
-        if (ui->sem[i].id != node_id) continue;
+        if (ui->sem[i].id != request->id) continue;
         if (!(ui->sem[i].state & CUI_SEM_ENABLED)) return false;   /* a disabled click does nothing */
         if (sem_act_n == CUI_SEM_ACTS) { sem_acts[sem_act_head].widget = 0; sem_act_head = (sem_act_head + 1) % CUI_SEM_ACTS; sem_act_n--; }
         cui__sem_act *a = &sem_acts[(sem_act_head + sem_act_n) % CUI_SEM_ACTS];
-        a->id = node_id;
-        a->widget = ui->sem_ids[i];
-        a->action = action;
-        a->value = value;
-        snprintf(a->text, sizeof a->text, "%s", text ? text : "");
+        a->id = request->id;
+        a->widget = ui->sem_ids[i]; g_dbg_perform_widget = (int)ui->sem_ids[i];
+        a->action = request->action;
+        a->value = request->value;
+        snprintf(a->text, sizeof a->text, "%s", request->text ? request->text : "");
         sem_act_n++;
-        fprintf(stderr, "[a11y] queued act id=%llu widget=%u action=%d\n",
-                (unsigned long long)node_id, (unsigned)ui->sem_ids[i], (int)action);
+        if (ui->sem_provider_set && ui->sem_provider.perform)
+            ui->sem_provider.perform(ui->sem_provider.user, request);
         return true;
     }
     return false;
 }
 
-uint32_t cui_semantics_snapshot(cui_ctx *ui, cui_semantic_node *out, uint32_t cap) {
+uint32_t cui_accessibility_tree(cui_ctx *ui, cui_semantic_node *out, uint32_t cap) {
     uint32_t n = (uint32_t)CUI_MIN(ui->sem_count, (int)cap);
     if (n) memcpy(out, ui->sem, (size_t)n * sizeof *out);
     return n;
 }
 
-void cui_set_accessibility_provider(cui_ctx *ui, cui_accessibility_provider *p) {
+void cui_set_accessibility_provider(cui_ctx *ui, const cui_accessibility_provider *p) {
     if (!p) { ui->sem_provider_set = false; return; }
     ui->sem_provider = *p;
     ui->sem_provider_set = true;
@@ -120,7 +135,7 @@ void cui_set_accessibility_provider(cui_ctx *ui, cui_accessibility_provider *p) 
 
 void cui_semantics_test_id(cui_ctx *ui, const char *test_id) { ui->sem_test_id = test_id; }
 
-void cui_semantics_record(cui_ctx *ui, cui_id id, cui_role role, const char *name, uint8_t state, const char *test_id) {
+void cui_semantics_record(cui_ctx *ui, cui_id id, cui_semantic_role role, const char *name, uint8_t state, const char *test_id) {
     cui__sem_record(ui, id, role, name, state, test_id);
 }
 
@@ -211,7 +226,8 @@ static void cui__sem_read_client(cui_ctx *ui, int fd) {
                 size_t tn = tl < sizeof text - 1 ? tl : (uint16_t)(sizeof text - 1);
                 memcpy(text, buf + o + 22, tn);
                 text[tn] = 0;
-                cui_semantics_perform(ui, id, (cui_action)action, text, value);
+                cui_semantic_request req = { id, (cui_semantic_action)action, text, value };
+                cui_accessibility_perform(ui, &req);
             }
             o += plen;
         }
@@ -225,8 +241,8 @@ void cui__sem_end_frame(cui_ctx *ui) {
         ui->sem[i].bounds[0] = r.x; ui->sem[i].bounds[1] = r.y;
         ui->sem[i].bounds[2] = r.w; ui->sem[i].bounds[3] = r.h;
     }
-    if (ui->sem_provider_set && ui->sem_provider.on_tree)
-        ui->sem_provider.on_tree(ui->sem_provider.user, ui->sem, (uint32_t)ui->sem_count);
+    if (ui->sem_provider_set && ui->sem_provider.tree)
+        ui->sem_provider.tree(ui->sem_provider.user, ui->sem, (uint32_t)ui->sem_count);
     if (ui->sem_listen < 0) return;
     int fd = accept(ui->sem_listen, NULL, NULL);
     if (fd >= 0) {

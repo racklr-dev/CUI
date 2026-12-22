@@ -99,20 +99,32 @@ pub fn build_update(nodes: &[SemNode]) -> accesskit::TreeUpdate {
             (n.bounds[0] + n.bounds[2]) as f64, (n.bounds[1] + n.bounds[3]) as f64);
         node.set_bounds(b);
         apply_state(&mut node, n.state);
-        if n.role == 3 { node.add_action(accesskit::Action::Click); }
+        if n.role == 3 || n.role == 15 { node.add_action(accesskit::Action::Click); }
         let id = accesskit::NodeId(n.id);
         id_of.insert(n.id, id);
         pairs.push((id, node));
     }
-    /* wire children: parent id -> child ids */
+    /* Wire children: parent id -> child ids. A node whose parent is 0 or is
+     * absent from this snapshot is top-level and hangs off the synthetic root,
+     * so every node stays reachable from the tree root (no orphans). */
     let mut children: std::collections::HashMap<u64, Vec<accesskit::NodeId>> = std::collections::HashMap::new();
+    let mut top: Vec<accesskit::NodeId> = Vec::new();
     for n in nodes {
-        if n.parent != 0 { children.entry(n.parent).or_default().push(accesskit::NodeId(n.id)); }
+        if n.parent != 0 && id_of.contains_key(&n.parent) {
+            children.entry(n.parent).or_default().push(accesskit::NodeId(n.id));
+        } else {
+            top.push(accesskit::NodeId(n.id));
+        }
     }
+    /* Synthetic root: CUI sends a flat list of top-level nodes (parent == 0)
+     * rather than one rooted tree, so we own them under a fixed root node. */
+    let mut root_node = accesskit::Node::new(accesskit::Role::Window);
+    root_node.set_children(top);
+    pairs.push((accesskit::NodeId(0), root_node));
     for (id, node) in pairs.iter_mut() {
         if let Some(kids) = children.get(&id.0) { node.set_children(kids.clone()); }
     }
-    let root = nodes.iter().find(|n| n.parent == 0).map(|n| accesskit::NodeId(n.id)).unwrap_or(accesskit::NodeId(0));
+    let root = accesskit::NodeId(0);
     accesskit::TreeUpdate {
         nodes: pairs,
         tree: Some(accesskit::Tree::new(root)),

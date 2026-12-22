@@ -3,6 +3,7 @@
  * OpenGL and XPutImage for the software renderer. Links only against libX11. */
 #include "cui_platform.h"
 #include "cui_wake_pipe.h"
+#include <cui/cui_accessibility.h>
 
 #include <X11/XKBlib.h>
 #include <X11/Xlib.h>
@@ -367,6 +368,9 @@ bool cui__plat_init(cui_app *app) {
     pi.set_cursor = cui__x11_set_cursor;
     pi.set_text_input_rect = cui__x11_text_input_rect;
     cui_set_platform(app->ui, &pi);
+#ifdef CUI_ACCESSIBILITY
+    cui_accessibility_serve(app->ui, NULL); /* env CUI_ACCESSIBILITY_SOCKET; adapter connects */
+#endif
     return true;
 }
 

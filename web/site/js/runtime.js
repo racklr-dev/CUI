@@ -160,8 +160,16 @@ export async function loadModule(source, hooks = {}) {
     },
     /* The semantic tree of one instance, as plain objects. Empty when the
      * module was built without CUI_ACCESSIBILITY. */
+    dbgpoll() { return x.web_dbg_poll ? x.web_dbg_poll() : -9; },
+    dbgperf() { return x.web_dbg_perform ? x.web_dbg_perform() : -9; },
+    dbgpa() { return x.web_dbg_pollarg ? x.web_dbg_pollarg() : -9; },
+    dbgsid0() { return x.web_dbg_sid0 ? x.web_dbg_sid0() : -9; },
+    dbgscr() { return x.web_dbg_screen ? x.web_dbg_screen() : -9; },
+    dbgph() { return x.web_dbg_pollhit ? x.web_dbg_pollhit() : -9; },
+    dbgcount(inst) { return { sem: x.inst_sem_count ? x.inst_sem_count(inst) : -1, cc: x.web_content_count ? x.web_content_count() : -2 }; },
     semantics(inst) {
-      if (!x.inst_sem_count) return [];
+      if (!x.inst_sem_count) { console.log("dbg no inst_sem_count"); return []; }
+      console.log("dbg sem_count", x.inst_sem_count(inst));
       const n = x.inst_sem_count(inst), out = [];
       for (let i = 0; i < n; i++) {
         const name = x.inst_sem_name(inst, i), value = x.inst_sem_value(inst, i), test = x.inst_sem_test_id(inst, i);
@@ -178,8 +186,8 @@ export async function loadModule(source, hooks = {}) {
       if (!x.inst_sem_perform) return false;
       return x.inst_sem_perform(inst, BigInt(id), action, text ? cstr(text) : 0, value || 0) !== 0;
     },
-    click(inst, id) { return this.semPerform(inst, id, 0, null, 0); },
-    fill(inst, id, text) { return this.semPerform(inst, id, 3, text, 0); },
+    click(inst, id) { const r = this.semPerform(inst, id, 0, null, 0); if (window.__cui && window.__cui.poke) window.__cui.poke(); return r; },
+    fill(inst, id, text) { const r = this.semPerform(inst, id, 3, text, 0); if (window.__cui && window.__cui.poke) window.__cui.poke(); return r; },
   };
 }
 
@@ -216,11 +224,20 @@ export function ensureSemantics(api, inst, container) {
     el.style.top = n.bounds[1] + 'px';
     el.style.width = n.bounds[2] + 'px';
     el.style.height = n.bounds[3] + 'px';
+    if (n.role === 3) el.addEventListener('click', () => window.__cui.click(n.id));
+    if (n.role === 4) el.addEventListener('input', () => window.__cui.fill(n.id, el.value));
     root.appendChild(el);
   }
   if (typeof window !== 'undefined') {
     window.__cui = window.__cui || {};
     window.__cui.tree = () => api.semantics(inst);
+    window.__cui.dbg = () => api.dbgcount(inst);
+    window.__cui.dbgpoll = () => api.dbgpoll();
+    window.__cui.dbgperf = () => api.dbgperf();
+    window.__cui.dbgpa = () => api.dbgpa();
+    window.__cui.dbgsid0 = () => api.dbgsid0();
+    window.__cui.dbgscr = () => api.dbgscr();
+    window.__cui.dbgph = () => api.dbgph();
     window.__cui.click = (id) => api.click(inst, id);
     window.__cui.fill = (id, text) => api.fill(inst, id, text);
     window.__cui.enableSemantics = () => ensureSemantics(api, inst, container);

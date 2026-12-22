@@ -32,7 +32,7 @@ export -f compile
 export CC HERE ROOT
 
 # 1. the library and the tiny libc
-LIB_SRCS=("$ROOT"/src/cui_*.c "$ROOT/src/render/cui_render_sw.c")
+LIB_SRCS=("$ROOT"/src/cui_*.c "$ROOT/src/render/cui_render_sw.c" "$ROOT"/src/accessibility/cui_accessibility.c)
 pids=()
 for s in "${LIB_SRCS[@]}"; do
     compile "$s" "$OUT/obj/lib_$(basename "${s%.c}").o" &
@@ -44,7 +44,7 @@ compile "$HERE/host/web_host.c" "$OUT/obj/web_host.o" &
 compile "$HERE/host/web_app.c" "$OUT/obj/web_app.o" &
 wait
 rm -f "$OUT/libcui.a"
-llvm-ar rcs "$OUT/libcui.a" "$OUT"/obj/lib_*.o
+ar rcs "$OUT/libcui.a" "$OUT"/obj/lib_*.o
 BASE=("$OUT/obj/web_host.o" "$OUT/libcui.a" "$OUT/obj/libc.o")
 
 link() {   # name objs...

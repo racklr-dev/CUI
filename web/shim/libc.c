@@ -611,3 +611,15 @@ int snprintf(char *restrict b, size_t n, const char *restrict f, ...) { va_list 
 int sprintf(char *restrict b, const char *restrict f, ...) { va_list ap; va_start(ap, f); int r = vsprintf(b, f, ap); va_end(ap); return r; }
 int fprintf(FILE *restrict fp, const char *restrict f, ...) { va_list ap; va_start(ap, f); int r = vfprintf(fp, f, ap); va_end(ap); return r; }
 int printf(const char *restrict f, ...) { va_list ap; va_start(ap, f); int r = vfprintf(stdout, f, ap); va_end(ap); return r; }
+
+
+/* wasm stubs for the accessibility socket layer (no real sockets in wasm). */
+int close(int fd) { (void) fd; return 0; }
+int socket(int a, int b, int c) { (void) a; (void) b; (void) c; return -1; }
+int bind(int s, const void *a, int l) { (void) s; (void) a; (void) l; return -1; }
+int listen(int s, int b) { (void) s; (void) b; return -1; }
+int accept(int s, void *a, int *l) { (void) s; (void) a; (void) l; return -1; }
+int unlink(const char *p) { (void) p; return -1; }
+int fcntl(int fd, int cmd, ...) { (void) fd; (void) cmd; return -1; }
+int send(int s, const void *b, int n, int f) { (void) s; (void) b; (void) n; (void) f; return -1; }
+int recv(int s, void *b, int n, int f) { (void) s; (void) b; (void) n; (void) f; return -1; }

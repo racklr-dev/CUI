@@ -116,9 +116,9 @@ static cui_interact cui__toggle_row(cui_ctx *ui, cui_id id, int kind, bool check
     cui__toggle_paint *p = cui__frame_alloc(ui, sizeof *p);
     p->t = st->on.x; p->v = st->on.v; p->hover = st->hover; p->press = st->press.x; p->focus = st->focus; p->kind = kind;
     p->indeterminate = o && o->indeterminate;
-    cui__sem_record(ui, id, kind == 1 ? CUI_ROLE_SWITCH : CUI_ROLE_CHECKBOX, label,
+    cui__sem_record(ui, id, kind == 1 ? CUI_SEMANTIC_SWITCH : CUI_SEMANTIC_CHECKBOX, label,
                     (uint8_t)((checked ? CUI_SEM_CHECKED : 0) | (disabled ? 0 : CUI_SEM_ENABLED)), NULL);
-    { const char *sa; double sv; if (cui__sem_poll(ui, id, &sa, &sv) == CUI_ACT_ACTIVATE) r.clicked = true; }
+    { const char *sa; double sv; if (cui__sem_poll(ui, id, &sa, &sv) == CUI_SEMANTIC_ACTIVATE) r.clicked = true; }
     cn->paint = cui__paint_toggle;
     cn->paint_data = p;
     if (has_desc) { cn->fy = 0; }
@@ -574,9 +574,9 @@ static bool cui__segments(cui_ctx *ui, const char *id_str, const char *const *it
     for (int k = 0; k < count; k++) {
         item_ids[k] = cui__hash(&k, sizeof k, id);
         ir[k] = cui__interact(ui, item_ids[k], CUI_IF_FOCUSABLE);
-        cui__sem_record(ui, item_ids[k], CUI_ROLE_TAB, items ? items[k] : NULL,
+        cui__sem_record(ui, item_ids[k], CUI_SEMANTIC_TAB, items ? items[k] : NULL,
                         (uint8_t)((k == *index ? CUI_SEM_SELECTED : 0) | CUI_SEM_ENABLED), NULL);
-        { const char *sa; double sv; if (cui__sem_poll(ui, item_ids[k], &sa, &sv) == CUI_ACT_ACTIVATE) *index = k; }
+        { const char *sa; double sv; if (cui__sem_poll(ui, item_ids[k], &sa, &sv) == CUI_SEMANTIC_ACTIVATE) *index = k; }
         if (ir[k].clicked) *index = k;
         if (ir[k].focused) any_focus = true;
         if (ir[k].focus_visible) any_focus = true;
@@ -824,6 +824,7 @@ bool cui_nav_item_ex(cui_ctx *ui, const char *label, const cui_nav_opts *o) {
     cui__nav_group *g = cui_state(ui, gid, sizeof *g);
     cui_id id = cui_make_id(ui, label) ^ 0x4A570005u;
     cui_interact r = cui__interact(ui, id, CUI_IF_FOCUSABLE);
+    cui__sem_record(ui, id, CUI_SEMANTIC_LINK, label, CUI_SEM_ENABLED, NULL);
     cui__nav_state *st = cui_state(ui, id, sizeof *st);
     cui__tween(ui, &st->hover, r.hovered ? 1.0f : 0.0f, CUI__T_HOVER);
     cui__tween(ui, &st->focus, r.focus_visible ? 1.0f : 0.0f, CUI__T_FOCUS);

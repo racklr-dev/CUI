@@ -183,8 +183,8 @@ static void cui__paint_underline(cui_ctx *ui, cui_node *n, void *data) {
 bool cui_link(cui_ctx *ui, const char *text) {
     cui_id id = cui_make_id(ui, text) ^ 0x11AC0009u;
     cui_interact r = cui__interact(ui, id, CUI_IF_FOCUSABLE);
-    cui__sem_record(ui, id, CUI_ROLE_LINK, text, CUI_SEM_ENABLED, NULL);
-    { const char *sa; double sv; if (cui__sem_poll(ui, id, &sa, &sv) == CUI_ACT_ACTIVATE) r.clicked = true; }
+    cui__sem_record(ui, id, CUI_SEMANTIC_LINK, text, CUI_SEM_ENABLED, NULL);
+    { const char *sa; double sv; if (cui__sem_poll(ui, id, &sa, &sv) == CUI_SEMANTIC_ACTIVATE) r.clicked = true; }
     cui__btn_state rest;
     memset(&rest, 0, sizeof rest);
     cui__btn_state *st = cui__state_lazy(ui, id, sizeof *st, r.hovered || r.focus_visible);
@@ -425,8 +425,8 @@ static bool cui__button_impl(cui_ctx *ui, cui_id id, const char *label, const ch
     } else {
         cui__focus_ring(ui, i, st->focus);
     }
-    cui__sem_record(ui, id, CUI_ROLE_BUTTON, label, disabled ? 0 : CUI_SEM_ENABLED, NULL);
-    { const char *sa; double sv; if (cui__sem_poll(ui, id, &sa, &sv) == CUI_ACT_ACTIVATE) r.clicked = true; }
+    cui__sem_record(ui, id, CUI_SEMANTIC_BUTTON, label, disabled ? 0 : CUI_SEM_ENABLED, NULL);
+    { const char *sa; double sv; if (cui__sem_poll(ui, id, &sa, &sv) == CUI_SEMANTIC_ACTIVATE) r.clicked = true; }
     ui->last_id = id;
     ui->last_node = i;
     if (o->tooltip) {

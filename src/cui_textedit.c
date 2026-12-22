@@ -793,6 +793,12 @@ static cui__edit_result cui__edit_logic(cui_ctx *ui, cui_id id, cui_edit_state *
     if (focused && !e->had_focus) res.gained = true;
     if (!focused && e->had_focus) res.blurred = true;
     e->had_focus = focused;
+    /* #229 IME: report the caret when focus lands on a field, so the host can
+     * place its text-input surface. session is the field id, so it changes
+     * when focus moves; a no-op when no iface is installed. */
+    if (res.gained)
+        cui_ime_set_caret(ui, &(cui_ime_caret){ .session = (uint64_t)id,
+            .rect = { area.x, area.y, 2.0f, line_h } });
     if (!focused) {
         e->selecting = false;
         return res;
@@ -889,11 +895,11 @@ int cui__text_field(cui_ctx *ui, cui_id id, char *buf, size_t cap, const cui_inp
     /* the text area itself takes focus; clicks on padding also land on the field */
     cui_interact rf = cui__interact(ui, id, CUI_IF_FOCUSABLE | CUI_IF_TEXT | CUI_IF_DRAG);
     cui_pop_disabled(ui);
-    cui__sem_record(ui, id, CUI_ROLE_TEXT_BOX, o->placeholder,
+    cui__sem_record(ui, id, CUI_SEMANTIC_TEXT_FIELD, o->placeholder,
                     (uint8_t)((disabled ? 0 : CUI_SEM_ENABLED) | (ui->focus == id ? CUI_SEM_FOCUSED : 0)), NULL);
     if (ui->sem_count) ui->sem[ui->sem_count - 1].value = buf;   /* the field's contents are its value */
     { const char *sa; double sv; int sa_act = cui__sem_poll(ui, id, &sa, &sv);
-      if (sa_act == CUI_ACT_TEXT_EDIT || sa_act == CUI_ACT_SET_VALUE) {
+      if (sa_act == CUI_SEMANTIC_TEXT_EDIT || sa_act == CUI_SEMANTIC_SET_VALUE) {
           snprintf(buf, cap, "%s", sa);
           e->cursor = (int)strlen(buf);
           e->anchor = e->cursor;

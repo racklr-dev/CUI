@@ -39,6 +39,7 @@
 
 #include "cui/cui.h"
 #include "cui/cui_accessibility.h"   /* the semantic tree's types, always; the registry compiles behind CUI_ACCESSIBILITY */
+#include "cui/cui_ime.h"             /* the IME surface, always; the caret/composition plumbing compiles behind CUI_IME */
 
 #include <math.h>
 #include <stdio.h>
@@ -769,13 +770,17 @@ struct cui_ctx {
     char *sem_serve_path; int sem_listen; int sem_cli[4]; int sem_clients;
     unsigned char *sem_wire; size_t sem_wire_cap;
     const char *sem_test_id;       /* one-shot test_id for the next record */
+    /* IME (upstream #229): the host's caret/composition hooks, behind CUI_IME */
+    cui_ime_iface ime; bool ime_set;
+    cui_ime_caret ime_caret;        /* last caret we told the host, for change detection */
+    bool ime_caret_valid;
 #endif
 };
 
 /* ---- accessibility (src/accessibility/cui_accessibility.c) ---- */
 #ifdef CUI_ACCESSIBILITY
 void cui__sem_begin_frame(cui_ctx *ui);
-void cui__sem_record(cui_ctx *ui, cui_id widget, cui_role role, const char *name, uint8_t state, const char *test_id);
+void cui__sem_record(cui_ctx *ui, cui_id widget, cui_semantic_role role, const char *name, uint8_t state, const char *test_id);
 int cui__sem_poll(cui_ctx *ui, cui_id widget, const char **text, double *value);
 void cui__sem_end_frame(cui_ctx *ui);
 void cui__sem_destroy(cui_ctx *ui);

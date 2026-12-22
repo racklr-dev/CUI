@@ -300,8 +300,9 @@ bool cui_confirm_button_ex(cui_ctx *ui, const char *label, const cui_confirm_opt
     if (!o) o = &d;
     float timeout = o->timeout > 0 ? o->timeout : 3.0f;
     cui_id id = cui_make_id(ui, label);
+    bool disabled = o->disabled || cui_is_disabled(ui);
+    cui__sem_record(ui, id, CUI_SEMANTIC_BUTTON, label, disabled ? 0 : CUI_SEM_ENABLED, NULL);
     cui__confirm_state *st = cui_state(ui, id ^ 0xC0F1u, sizeof *st);
-    bool disabled = cui_is_disabled(ui);
     cui_interact r = cui__interact(ui, id, CUI_IF_FOCUSABLE);
     bool fire = false;
     if (st->armed) {
