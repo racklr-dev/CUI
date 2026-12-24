@@ -394,6 +394,8 @@ bool cui_select_ex(cui_ctx *ui, const char *id_str, const char *const *items, in
     ui->nodes[t].w = CUI_FILL;
     cui__icon_node(ui, CUI_ICON_CHEVRONS_UP_DOWN, 16, CUI_C(ui, TEXT_MUTED));
     cui__close(ui);
+    cui__sem_record(ui, id, CUI_SEMANTIC_COMBO_BOX, o->label ? o->label : id_str,
+                    (uint8_t)((open ? CUI_SEM_EXPANDED : 0) | (disabled ? 0 : CUI_SEM_ENABLED)), NULL);
     if (r.focus_visible) {
         float *fa = cui__frame_alloc(ui, sizeof(float));
         *fa = 1;

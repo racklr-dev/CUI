@@ -1,9 +1,9 @@
 # Accessibility
 
 CUI draws its own widgets, so a screen reader cannot see them by default. The
-accessibility layer adds a **semantic tree**: every built-in component records
-`{role, name, state, bounds, test_id}` for its widget each frame, and adapters
-outside the process read the tree and drive the UI through it.
+accessibility layer adds a **semantic tree**: most built-in components record
+`{role, name, state, bounds, test_id}` for their widget each frame, and
+adapters outside the process read the tree and drive the UI through it.
 
 The core stays dependency-free C99: no D-Bus, no AccessKit, no Rust linked into
 your app. The whole feature is behind one compile option,
@@ -29,10 +29,11 @@ cmake -S . -B build -DCUI_ACCESSIBILITY=ON   # the default
 | `value` | a text field's contents, when it has them |
 | `test_id` | an optional selector for Playwright, dogtail and CI |
 
-Built-ins record themselves: buttons, links, checkboxes and switches, text
-fields and search fields, tabs, selects, dialogs, list items and separators.
-A widget CUI does not know — a custom paint callback — records itself with
-`cui_semantics_record`.
+Built-ins record themselves: buttons, links, checkboxes, switches, radio
+buttons, segmented controls, text fields and search fields, tabs, selects
+(combo boxes), sliders, dialogs, menu items, list items and separators, and a
+marker node per data grid. A widget CUI does not know — a custom paint
+callback — records itself with `cui_semantics_record`.
 
 ## Reading and driving the tree
 

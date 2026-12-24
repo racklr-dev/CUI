@@ -1,8 +1,8 @@
 /* Accessibility: a per-frame semantic tree for assistive technology.
  *
  * CUI draws its own widgets, so a screen reader cannot see them. This header
- * adds a backend-neutral semantic tree: every built-in component records
- * {role, name, state, bounds, test_id} for its widget each frame, and an
+ * adds a backend-neutral semantic tree: most built-in components record
+ * {role, name, state, bounds, test_id} for their widget each frame, and an
  * adapter outside the process (a native AT-SPI bridge, a WASM DOM mirror, a
  * test harness) reads the tree with cui_accessibility_tree and drives the UI
  * with cui_accessibility_perform, which routes through the same handlers as a
@@ -30,7 +30,7 @@ extern "C" {
  * their own vocabulary (AT-SPI roles, ARIA roles); CUI never picks a platform.
  * The first eighteen values are CUI's widget set and their numeric values are
  * part of the adapter wire format, so they never shift; WINDOW/TEXT/LIST are
- * #229's additions appended behind them. */
+ * #229's additions, and RADIO/SEGMENTED are appended behind those. */
 typedef enum cui_semantic_role {
     CUI_SEMANTIC_NONE = 0,
     CUI_SEMANTIC_GROUP = 1,
@@ -53,7 +53,9 @@ typedef enum cui_semantic_role {
     CUI_SEMANTIC_CELL = 18,
     CUI_SEMANTIC_WINDOW = 19,      /* #229 additions */
     CUI_SEMANTIC_TEXT = 20,
-    CUI_SEMANTIC_LIST = 21
+    CUI_SEMANTIC_LIST = 21,
+    CUI_SEMANTIC_RADIO = 22,       /* appended: a radio button (toggle row kind 2) */
+    CUI_SEMANTIC_SEGMENTED = 23    /* appended: a segmented control (segments kind 0) */
 } cui_semantic_role;
 
 /** State bits of a cui_semantic_node.state field. */
