@@ -425,7 +425,7 @@ static bool cui__button_impl(cui_ctx *ui, cui_id id, const char *label, const ch
     } else {
         cui__focus_ring(ui, i, st->focus);
     }
-    cui__sem_record(ui, id, CUI_SEMANTIC_BUTTON, label, disabled ? 0 : CUI_SEM_ENABLED, NULL);
+    cui__sem_record(ui, id, CUI_SEMANTIC_BUTTON, label ? label : (o && o->tooltip ? o->tooltip : NULL), disabled ? 0 : CUI_SEM_ENABLED, NULL);
     { const char *sa; double sv; if (cui__sem_poll(ui, id, &sa, &sv) == CUI_SEMANTIC_ACTIVATE) r.clicked = true; }
     ui->last_id = id;
     ui->last_node = i;
