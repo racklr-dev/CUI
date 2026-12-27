@@ -55,8 +55,9 @@ CUI_API void cui_set_ime(cui_ctx *ui, const cui_ime_iface *iface);
  * Returns false when no text field holds focus. */
 CUI_API bool cui_ime_set_caret(cui_ctx *ui, const cui_ime_caret *caret);
 
-/** Send a composition (preedit/deletion/commit) to the host iface, or accept a
- * commit the host produced. Returns false when no iface is installed. */
+/** Send a composition (preedit/deletion/commit) to the host iface. Returns false when
+ * no iface is installed. This forwards the composition; it does not apply or replace
+ * field text itself — the host owns applying a committed composition. */
 CUI_API bool cui_ime_compose(cui_ctx *ui, const cui_ime_composition *composition);
 
 #ifdef __cplusplus

@@ -220,13 +220,17 @@ void cui_gap(cui_ctx *ui, float size) {
 }
 
 void cui_separator(cui_ctx *ui) {
-    cui__sem_record(ui, cui_make_id(ui, "separator"), CUI_SEMANTIC_SEPARATOR, NULL, CUI_SEM_ENABLED, NULL);
     int cur = cui__current(ui);
     bool row = cur >= 0 && ui->nodes[cur].dir == CUI_ROW;
     int i = cui__leaf(ui, 0, row ? CUI_PX(1) : CUI_FILL, row ? CUI_FILL : CUI_PX(1));
     cui_node *n = &ui->nodes[i];
+    /* a distinct id per separator: the leaf index keeps two in the same scope apart, and the
+     * recorded id resolves to this leaf's bounds */
+    cui_id sid = cui_make_id(ui, "separator") ^ (cui_id)(uint32_t)(i + 1);
+    n->id = sid;
     n->bg = CUI_C(ui, BORDER);
     n->self_align = CUI_ALIGN_STRETCH;
+    cui__sem_record(ui, sid, CUI_SEMANTIC_SEPARATOR, NULL, CUI_SEM_ENABLED, NULL);
 }
 
 /* ------------------------------------------------------------------------ */

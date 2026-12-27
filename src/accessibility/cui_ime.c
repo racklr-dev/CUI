@@ -10,6 +10,7 @@
 #include "../cui_internal.h"
 #include "cui/cui_ime.h"
 
+#ifdef CUI_IME
 void cui_set_ime(cui_ctx *ui, const cui_ime_iface *iface) {
     if (!iface) { ui->ime_set = false; return; }
     ui->ime = *iface;
@@ -18,6 +19,9 @@ void cui_set_ime(cui_ctx *ui, const cui_ime_iface *iface) {
 
 bool cui_ime_set_caret(cui_ctx *ui, const cui_ime_caret *caret) {
     if (!caret || !ui->ime_set || !ui->ime.caret) return false;
+    /* the contract (cui_ime.h) is false when no text field holds focus: the caret's session
+     * is the focused field's id, so a mismatch means this report is not a focused field's */
+    if (ui->focus != (cui_id)caret->session) return false;
     ui->ime.caret(ui->ime.user, caret);
     ui->ime_caret = *caret;
     ui->ime_caret_valid = true;
@@ -29,3 +33,4 @@ bool cui_ime_compose(cui_ctx *ui, const cui_ime_composition *composition) {
     ui->ime.composition(ui->ime.user, composition);
     return true;
 }
+#endif /* CUI_IME */

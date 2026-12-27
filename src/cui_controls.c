@@ -116,9 +116,10 @@ static cui_interact cui__toggle_row(cui_ctx *ui, cui_id id, int kind, bool check
     cui__toggle_paint *p = cui__frame_alloc(ui, sizeof *p);
     p->t = st->on.x; p->v = st->on.v; p->hover = st->hover; p->press = st->press.x; p->focus = st->focus; p->kind = kind;
     p->indeterminate = o && o->indeterminate;
+    { const char *sa; double sv; int sa_act = cui__sem_poll(ui, id, &sa, &sv); if (sa_act != -1 && (sa_act & CUI_SEMANTIC_ACTIVATE)) r.clicked = true; }
+    /* record the state the caller will actually store: an activation flips it this frame */
     cui__sem_record(ui, id, kind == 1 ? CUI_SEMANTIC_SWITCH : kind == 2 ? CUI_SEMANTIC_RADIO : CUI_SEMANTIC_CHECKBOX, label,
-                    (uint8_t)((checked ? CUI_SEM_CHECKED : 0) | (disabled ? 0 : CUI_SEM_ENABLED)), NULL);
-    { const char *sa; double sv; if (cui__sem_poll(ui, id, &sa, &sv) == CUI_SEMANTIC_ACTIVATE) r.clicked = true; }
+                    (uint8_t)((r.clicked ? !checked : checked) ? CUI_SEM_CHECKED : 0) | (disabled ? 0 : CUI_SEM_ENABLED), NULL);
     cn->paint = cui__paint_toggle;
     cn->paint_data = p;
     if (has_desc) { cn->fy = 0; }
@@ -332,11 +333,17 @@ bool cui_slider_ex(cui_ctx *ui, const char *label, float *value, float min, floa
     } else {
         st->dragging = false;
     }
+    float step = o->step > 0 ? o->step / (max - min) : 0.01f;
     /* keyboard */
-    if (r.focused) {
-        float step = o->step > 0 ? o->step / (max - min) : 0.01f;
-        t = cui__slider_keys(ui, t, step, st->rtl);
-    }
+    if (r.focused) t = cui__slider_keys(ui, t, step, st->rtl);
+    /* semantic actions route through the same step and range normalization below */
+    { const char *sa; double sv; int sa_act = cui__sem_poll(ui, track_id, &sa, &sv);
+      if (sa_act != -1 && !disabled) {
+          if (sa_act & CUI_SEMANTIC_SET_VALUE) t = (float)((sv - min) / (max - min));
+          else if (sa_act & CUI_SEMANTIC_INCREMENT) t += step;
+          else if (sa_act & CUI_SEMANTIC_DECREMENT) t -= step;
+          t = cui__clampf(t, 0, 1);
+      } }
     float v = min + t * (max - min);
     if (o->step > 0) v = min + roundf((v - min) / o->step) * o->step;
     v = cui__clampf(v, min, max);
@@ -592,6 +599,10 @@ static bool cui__segments(cui_ctx *ui, const char *id_str, const char *const *it
     }
     if (*index < 0) *index = 0;
     if (*index >= count) *index = count - 1;
+    /* finalize every item's selected bit now that all actions, keys and clamps are done */
+    for (int k = 0; k < count; k++)
+        cui__sem_record(ui, item_ids[k], kind == 0 ? CUI_SEMANTIC_SEGMENTED : CUI_SEMANTIC_TAB, items ? items[k] : NULL,
+                        (uint8_t)((k == *index ? CUI_SEM_SELECTED : 0) | (cui_is_disabled(ui) ? 0 : CUI_SEM_ENABLED)), NULL);
     cui_rect cr = cui__prev_rect(ui, id);
     cui_rect sr = cui__prev_rect(ui, item_ids[*index]);
     bool have = cui__has_prev_rect(ui, item_ids[*index]) && cui__has_prev_rect(ui, id);
@@ -825,7 +836,8 @@ bool cui_nav_item_ex(cui_ctx *ui, const char *label, const cui_nav_opts *o) {
     cui__nav_group *g = cui_state(ui, gid, sizeof *g);
     cui_id id = cui_make_id(ui, label) ^ 0x4A570005u;
     cui_interact r = cui__interact(ui, id, CUI_IF_FOCUSABLE);
-    cui__sem_record(ui, id, CUI_SEMANTIC_LINK, label, CUI_SEM_ENABLED, NULL);
+    cui__sem_record(ui, id, CUI_SEMANTIC_LINK, label, cui_is_disabled(ui) ? 0 : CUI_SEM_ENABLED, NULL);
+    { const char *sa; double sv; int sa_act = cui__sem_poll(ui, id, &sa, &sv); if (sa_act != -1 && (sa_act & CUI_SEMANTIC_ACTIVATE) && !cui_is_disabled(ui)) r.clicked = true; }
     cui__nav_state *st = cui_state(ui, id, sizeof *st);
     cui__tween(ui, &st->hover, r.hovered ? 1.0f : 0.0f, CUI__T_HOVER);
     cui__tween(ui, &st->focus, r.focus_visible ? 1.0f : 0.0f, CUI__T_FOCUS);

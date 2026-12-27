@@ -205,8 +205,8 @@ bool cui_list_item_ex(cui_ctx *ui, const char *title, const cui_list_item_opts *
     if (!o) o = &d;
     cui_id id = cui_make_id(ui, title) ^ 0x115E0008u;
     cui_interact r = cui__interact(ui, id, CUI_IF_FOCUSABLE);
-    cui__sem_record(ui, id, CUI_SEMANTIC_LIST_ITEM, title, (uint8_t)((o->selected ? CUI_SEM_SELECTED : 0) | CUI_SEM_ENABLED), NULL);
-    { const char *sa; double sv; if (cui__sem_poll(ui, id, &sa, &sv) == CUI_SEMANTIC_ACTIVATE) r.clicked = true; }
+    cui__sem_record(ui, id, CUI_SEMANTIC_LIST_ITEM, title, (uint8_t)((o->selected ? CUI_SEM_SELECTED : 0) | (cui_is_disabled(ui) ? 0 : CUI_SEM_ENABLED)), NULL);
+    { const char *sa; double sv; int sa_act = cui__sem_poll(ui, id, &sa, &sv); if (sa_act != -1 && (sa_act & CUI_SEMANTIC_ACTIVATE) && !cui_is_disabled(ui)) r.clicked = true; }
     float hv_v = cui__hover_fade(ui, id, r.hovered, CUI__T_HOVER), *hv = &hv_v;
     int row = cui__node_new(ui, id);
     cui_node *n = &ui->nodes[row];

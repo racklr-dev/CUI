@@ -21,6 +21,7 @@ option(CUI_WITH_APP "Include the app layer (windows, events)" ON)
 option(CUI_DEFAULT_FONTS "Embed Inter, Geist and Lucide" ON)
 option(CUI_STB_IMAGE "Image loading with stb_image" ON)
 option(CUI_ACCESSIBILITY "Semantic tree for assistive technology (docs/accessibility.md)" ON)
+option(CUI_IME "IME caret/composition hooks (upstream #229)" ON)
 option(CUI_IMAGE_ALL_FORMATS "Also decode BMP, GIF and TGA (PNG and JPEG are always on)" OFF)
 option(CUI_D3D12 "Windows: add the Direct3D 12 renderer (cui_gpu_*)" OFF)
 option(CUI_VULKAN "Linux: add the Vulkan renderer (cui_gpu_*)" OFF)
@@ -90,6 +91,7 @@ set(CUI_CORE_SOURCES
     src/cui_emoji.c
     src/render/cui_render_sw.c
     src/render/cui_render_gl.c
+    src/cui_a11y_disabled.c
     src/accessibility/cui_accessibility.c
     src/accessibility/cui_ime.c)
 

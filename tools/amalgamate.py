@@ -46,6 +46,8 @@ def library_sources():
         if name.endswith(".c"):
             files.append(("src/" + name, optional.get(name)))
     files += [("src/render/cui_render_sw.c", None), ("src/render/cui_render_gl.c", None)]
+    # the accessibility registry and IME plumbing; the registry is behind its option
+    files += [("src/accessibility/cui_accessibility.c", "CUI_ACCESSIBILITY"), ("src/accessibility/cui_ime.c", None)]
     return files
 
 

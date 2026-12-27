@@ -548,6 +548,14 @@ typedef struct cui__vlist_build { int count; float row_h; int first; } cui__vlis
 #define CUI_PARENT_STACK 256
 
 struct cui__emoji;
+/* accessibility queue and socket-client records (src/accessibility/cui_accessibility.c) */
+#ifdef CUI_ACCESSIBILITY
+#define CUI_SEM_ACTS 16
+#define CUI_SEM_CLIENTS 4
+typedef struct { uint64_t id; cui_id widget; int action; char *text; double value; } cui__sem_act;
+typedef struct { int fd; unsigned char *rx; size_t rx_n, rx_cap; unsigned char *tx; size_t tx_n, tx_off, tx_cap; } cui__sem_client;
+#endif
+
 struct cui_ctx {
     struct cui__emoji *emoji;   /* color emoji: font, cache and data (cui_emoji.c) */
     /* set by cui_emoji.c when emoji are first used, so the core does not link it in:
@@ -767,13 +775,18 @@ struct cui_ctx {
     cui_semantic_node *sem; int sem_count, sem_cap;
     cui_id *sem_ids;
     cui_accessibility_provider sem_provider; bool sem_provider_set;
-    char *sem_serve_path; int sem_listen; int sem_cli[4]; int sem_clients;
+    char *sem_serve_path; int sem_listen; int sem_clients;
+    cui__sem_client sem_cli[CUI_SEM_CLIENTS];
+    cui__sem_act sem_acts[CUI_SEM_ACTS]; int sem_act_n, sem_act_head;
     unsigned char *sem_wire; size_t sem_wire_cap;
     const char *sem_test_id;       /* one-shot test_id for the next record */
+#endif
+#ifdef CUI_IME
     /* IME (upstream #229): the host's caret/composition hooks, behind CUI_IME */
     cui_ime_iface ime; bool ime_set;
     cui_ime_caret ime_caret;        /* last caret we told the host, for change detection */
     bool ime_caret_valid;
+    char *ime_buf; size_t ime_buf_cap;   /* the focused field's buffer, for host commits */
 #endif
 };
 

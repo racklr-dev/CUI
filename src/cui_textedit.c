@@ -25,6 +25,29 @@ typedef struct {
     cui_text_layout_line *lines;
 } cui__edit_paint;
 
+/* Filter a semantic replacement the way ordinary insertion does: drop '\r', turn
+ * '\n' and '\t' into spaces in single-line fields, and never cut a UTF-8
+ * sequence at the destination's capacity. */
+static void cui__sem_replace_text(char *dst, size_t cap, const char *src, bool multiline) {
+    if (!cap || !src) { if (cap) dst[0] = 0; return; }
+    size_t o = 0, room = cap - 1;
+    for (const char *s = src; *s && o < room; s++) {
+        char c = *s;
+        if (c == '\r') continue;
+        if (!multiline && (c == '\n' || c == '\t')) c = ' ';
+        dst[o++] = c;
+    }
+    /* back off to a complete UTF-8 sequence so the buffer is never half a code point */
+    size_t last = o;
+    while (last > 0 && ((unsigned char)dst[last - 1] & 0xC0) == 0x80) last--;
+    if (last < o) {
+        unsigned char lead = (unsigned char)dst[last];
+        int need = lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+        if ((int)(o - last) < need) o = last;
+    }
+    dst[o] = 0;
+}
+
 static int cui__edit_mask(char *out, int cap, int len_cp) {
     /* bullet per code point */
     int n = 0;
@@ -895,12 +918,16 @@ int cui__text_field(cui_ctx *ui, cui_id id, char *buf, size_t cap, const cui_inp
     /* the text area itself takes focus; clicks on padding also land on the field */
     cui_interact rf = cui__interact(ui, id, CUI_IF_FOCUSABLE | CUI_IF_TEXT | CUI_IF_DRAG);
     cui_pop_disabled(ui);
-    cui__sem_record(ui, id, CUI_SEMANTIC_TEXT_FIELD, o->placeholder,
+    cui__sem_record(ui, id, CUI_SEMANTIC_TEXT_FIELD, o->label && o->label[0] ? o->label : o->placeholder,
                     (uint8_t)((disabled ? 0 : CUI_SEM_ENABLED) | (ui->focus == id ? CUI_SEM_FOCUSED : 0)), NULL);
-    if (ui->sem_count) ui->sem[ui->sem_count - 1].value = buf;   /* the field's contents are its value */
+#ifdef CUI_ACCESSIBILITY
+    /* the field's contents are its value, except a masked password never publishes plaintext */
+    if (ui->sem_count) ui->sem[ui->sem_count - 1].value = (o->password && !e->show_password) ? NULL : buf;
+#endif
     { const char *sa; double sv; int sa_act = cui__sem_poll(ui, id, &sa, &sv);
-      if (sa_act == CUI_SEMANTIC_TEXT_EDIT || sa_act == CUI_SEMANTIC_SET_VALUE) {
-          snprintf(buf, cap, "%s", sa);
+      if (sa_act != -1 && (sa_act & (CUI_SEMANTIC_TEXT_EDIT | CUI_SEMANTIC_SET_VALUE)) && !(o->read_only || disabled)) {
+          cui__undo_push(ui, e, buf);   /* keep the undo boundary ordinary typing keeps */
+          cui__sem_replace_text(buf, cap, sa, multiline);
           e->cursor = (int)strlen(buf);
           e->anchor = e->cursor;
           sem_set = true;

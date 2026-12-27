@@ -246,6 +246,9 @@ cui_ctx *cui_create(const cui_ctx_desc *desc) {
     cui_ctx *ui = a.alloc(sizeof(cui_ctx), a.user);
     if (!ui) return NULL;
     memset(ui, 0, sizeof *ui);
+#ifdef CUI_ACCESSIBILITY
+    ui->sem_listen = -1;   /* not a descriptor: a context that never served must not close stdin */
+#endif
     ui->alloc = a;
     ui->renderer = d.renderer;
     ui->direction = d.direction;

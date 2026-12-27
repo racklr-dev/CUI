@@ -3,9 +3,9 @@
  * One flat array per frame, reset at cui_begin_frame and filled as components
  * build. cui_end_frame fills each node's bounds from the frame's layout, then
  * hands the whole tree to the host provider and to any connected socket
- * adapter. Actions arrive as pending requests in a small ring; a component
- * polls its own id with cui__sem_poll and runs its normal click, focus or
- * text handler, so a semantic activate behaves like the real thing. A
+ * adapter. Actions arrive as pending requests in a small per-context ring; a
+ * component polls its own id with cui__sem_poll and runs its normal click,
+ * focus or text handler, so a semantic activate behaves like the real thing. A
  * disabled widget is rejected by cui_accessibility_perform before it queues, as
  * a disabled click is.
  *
@@ -13,19 +13,22 @@
  * compiled and no component records anything. */
 #include "../cui_internal.h"
 #include "cui/cui_accessibility.h"
-#include <unistd.h>
-#include "cui_a11y_wire.h"
+
+#ifdef CUI_ACCESSIBILITY
 
 #include <errno.h>
 #include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
 
-/* ---- pending actions: a small ring, drained by the component that owns id ---- */
-typedef struct { uint64_t id; cui_id widget; cui_semantic_action action; char text[64]; double value; } cui__sem_act;
+#include "cui_a11y_wire.h"
+
+/* ---- pending actions: a per-context ring, drained by the component that owns id ---- */
 #define CUI_SEM_ACTS 16
-static cui__sem_act sem_acts[CUI_SEM_ACTS];
+
 int g_dbg_sid0 = -1;
 int g_dbg_poll_hit = -1;
 int g_dbg_poll_widget = -1;
@@ -33,7 +36,12 @@ int g_dbg_poll_widget = -1;
 EXPORT(web_dbg_poll) int web_dbg_poll(void){ return g_dbg_poll_widget; }
 int g_dbg_perform_widget = -1;
 EXPORT(web_dbg_perform) int web_dbg_perform(void){ return g_dbg_perform_widget; }
-static int sem_act_n, sem_act_head;
+int g_dbg_poll_called = 0; int g_dbg_poll_arg = -1;
+EXPORT(web_dbg_pollarg) int web_dbg_pollarg(void){ return g_dbg_poll_arg; }
+EXPORT(web_dbg_sid0) int web_dbg_sid0(void){ return g_dbg_sid0; }
+int g_dbg_screen = -99;
+EXPORT(web_dbg_screen) int web_dbg_screen(void){ return g_dbg_screen; }
+EXPORT(web_dbg_pollhit) int web_dbg_pollhit(void){ return g_dbg_poll_hit; }
 
 void cui__sem_destroy(cui_ctx *ui) {
     cui__free(ui, ui->sem);
@@ -42,8 +50,14 @@ void cui__sem_destroy(cui_ctx *ui) {
     free(ui->sem_serve_path);
     ui->sem_serve_path = NULL;
     if (ui->sem_listen >= 0) { close(ui->sem_listen); ui->sem_listen = -1; }
-    for (int i = 0; i < ui->sem_clients; i++) close(ui->sem_cli[i]);
+    for (int i = 0; i < ui->sem_clients; i++) {
+        close(ui->sem_cli[i].fd);
+        cui__free(ui, ui->sem_cli[i].rx);
+        cui__free(ui, ui->sem_cli[i].tx);
+    }
     ui->sem_clients = 0;
+    for (int i = 0; i < CUI_SEM_ACTS; i++) { free(ui->sem_acts[i].text); ui->sem_acts[i].text = NULL; }
+    ui->sem_act_n = 0; ui->sem_act_head = 0;
 }
 
 void cui__sem_begin_frame(cui_ctx *ui) {
@@ -76,25 +90,20 @@ void cui__sem_record(cui_ctx *ui, cui_id widget, cui_semantic_role role, const c
     ui->sem_test_id = NULL;   /* one shot, like a tooltip */
 }
 
-/* Take the pending action for widget, if any. Returns the action, or -1. */
-int g_dbg_poll_called = 0; int g_dbg_poll_arg = -1;
-EXPORT(web_dbg_pollarg) int web_dbg_pollarg(void){ return g_dbg_poll_arg; }
-EXPORT(web_dbg_sid0) int web_dbg_sid0(void){ return g_dbg_sid0; }
-int g_dbg_screen = -99;
-EXPORT(web_dbg_screen) int web_dbg_screen(void){ return g_dbg_screen; }
-EXPORT(web_dbg_pollhit) int web_dbg_pollhit(void){ return g_dbg_poll_hit; }
+/* Take the pending action for widget, if any. Returns the action bitmask, or -1. */
 int cui__sem_poll(cui_ctx *ui, cui_id widget, const char **text, double *value) {
-    (void)ui; g_dbg_poll_called++; g_dbg_poll_arg = (int)widget;
-    for (int i = 0; i < sem_act_n; i++) {
-        int k = (sem_act_head + i) % CUI_SEM_ACTS;
-        if (sem_acts[k].widget == widget) { g_dbg_poll_hit = k;
-            if (text) *text = sem_acts[k].text;
-            if (value) *value = sem_acts[k].value;
-            int act = sem_acts[k].action;
-            sem_acts[k].widget = 0;
-            sem_acts[k].id = 0;
-            if (sem_act_head == k) sem_act_head = (sem_act_head + 1) % CUI_SEM_ACTS;
-            sem_act_n--;
+    g_dbg_poll_called++; g_dbg_poll_arg = (int)widget;
+    for (int i = 0; i < ui->sem_act_n; i++) {
+        int k = (ui->sem_act_head + i) % CUI_SEM_ACTS;
+        if (ui->sem_acts[k].widget == widget) { g_dbg_poll_hit = k;
+            if (text) *text = ui->sem_acts[k].text;
+            if (value) *value = ui->sem_acts[k].value;
+            int act = ui->sem_acts[k].action;
+            /* remove the slot, keeping the queue contiguous so later entries stay reachable */
+            for (int j = k; j < ui->sem_act_head + ui->sem_act_n - 1; j++)
+                ui->sem_acts[j % CUI_SEM_ACTS] = ui->sem_acts[(j + 1) % CUI_SEM_ACTS];
+            ui->sem_act_n--;
+            ui->sem_acts[(ui->sem_act_head + ui->sem_act_n) % CUI_SEM_ACTS].text = NULL;   /* the vacated slot must not hold a stale pointer */
             return act;
         }
     }
@@ -106,14 +115,27 @@ bool cui_accessibility_perform(cui_ctx *ui, const cui_semantic_request *request)
     for (int i = 0; i < ui->sem_count; i++) {
         if (ui->sem[i].id != request->id) continue;
         if (!(ui->sem[i].state & CUI_SEM_ENABLED)) return false;   /* a disabled click does nothing */
-        if (sem_act_n == CUI_SEM_ACTS) { sem_acts[sem_act_head].widget = 0; sem_act_head = (sem_act_head + 1) % CUI_SEM_ACTS; sem_act_n--; }
-        cui__sem_act *a = &sem_acts[(sem_act_head + sem_act_n) % CUI_SEM_ACTS];
-        a->id = request->id;
-        a->widget = ui->sem_ids[i]; g_dbg_perform_widget = (int)ui->sem_ids[i];
-        a->action = request->action;
-        a->value = request->value;
-        snprintf(a->text, sizeof a->text, "%s", request->text ? request->text : "");
-        sem_act_n++;
+        uint32_t act = (uint32_t)request->action;
+        /* FOCUS routes through the normal focus mechanism; it is not a queued consumer action */
+        if (act & CUI_SEMANTIC_FOCUS) ui->focus = ui->sem_ids[i];
+        uint32_t rest = act & ~((uint32_t)CUI_SEMANTIC_FOCUS);
+        if (rest) {
+            if (ui->sem_act_n == CUI_SEM_ACTS) {   /* ring full: drop the oldest */
+                free(ui->sem_acts[ui->sem_act_head].text);
+                ui->sem_acts[ui->sem_act_head].text = NULL;
+                ui->sem_act_head = (ui->sem_act_head + 1) % CUI_SEM_ACTS;
+                ui->sem_act_n--;
+            }
+            cui__sem_act *a = &ui->sem_acts[(ui->sem_act_head + ui->sem_act_n) % CUI_SEM_ACTS];
+            free(a->text);
+            a->id = request->id;
+            a->widget = ui->sem_ids[i]; g_dbg_perform_widget = (int)ui->sem_ids[i];
+            a->action = (int)rest;
+            a->value = request->value;
+            a->text = request->text ? strdup(request->text) : strdup("");
+            ui->sem_act_n++;
+        }
+        cui__wakeup_after(ui, 0.0f);   /* a queued action must run without unrelated input */
         if (ui->sem_provider_set && ui->sem_provider.perform)
             ui->sem_provider.perform(ui->sem_provider.user, request);
         return true;
@@ -122,7 +144,8 @@ bool cui_accessibility_perform(cui_ctx *ui, const cui_semantic_request *request)
 }
 
 uint32_t cui_accessibility_tree(cui_ctx *ui, cui_semantic_node *out, uint32_t cap) {
-    uint32_t n = (uint32_t)CUI_MIN(ui->sem_count, (int)cap);
+    /* compare in the unsigned domain: cap is never negative and must not narrow to int */
+    uint32_t n = ui->sem_count < (int)cap ? (uint32_t)ui->sem_count : cap;
     if (n) memcpy(out, ui->sem, (size_t)n * sizeof *out);
     return n;
 }
@@ -141,15 +164,20 @@ void cui_semantics_record(cui_ctx *ui, cui_id id, cui_semantic_role role, const 
 
 /* ---- the socket server: the app side of the adapter protocol ---- */
 #define CUI_SEM_CLIENTS 4
+#define CUI_SEM_RX_BUDGET 4096   /* bytes read per client per frame */
+#define CUI_SEM_ACT_BUDGET 32    /* actions queued per client per frame */
 
 void cui_accessibility_serve(cui_ctx *ui, const char *socket_path) {
     if (ui->sem_listen >= 0) { close(ui->sem_listen); ui->sem_listen = -1; }
-    for (int i = 0; i < ui->sem_clients; i++) close(ui->sem_cli[i]);
+    for (int i = 0; i < ui->sem_clients; i++) {
+        close(ui->sem_cli[i].fd);
+        cui__free(ui, ui->sem_cli[i].rx); ui->sem_cli[i].rx = NULL; ui->sem_cli[i].rx_n = ui->sem_cli[i].rx_cap = 0;
+        cui__free(ui, ui->sem_cli[i].tx); ui->sem_cli[i].tx = NULL; ui->sem_cli[i].tx_n = ui->sem_cli[i].tx_off = 0;
+    }
     ui->sem_clients = 0;
     free(ui->sem_serve_path);
     ui->sem_serve_path = NULL;
-    if ((!socket_path || !*socket_path) && (socket_path = getenv("CUI_ACCESSIBILITY_SOCKET"))) { /* env fallback */ }
-    if (!socket_path || !*socket_path) return;
+    if (!socket_path || !*socket_path) return;   /* an explicit stop stays a stop */
     ui->sem_serve_path = strdup(socket_path);
     struct sockaddr_un addr;
     memset(&addr, 0, sizeof addr);
@@ -162,6 +190,13 @@ void cui_accessibility_serve(cui_ctx *ui, const char *socket_path) {
     if (listen(fd, 2) < 0) { close(fd); return; }
     fcntl(fd, F_SETFL, O_NONBLOCK);
     ui->sem_listen = fd;
+}
+
+/* Start service from CUI_ACCESSIBILITY_SOCKET when set; a distinct startup path so
+ * an explicit serve(NULL) stop is not overridden by the environment. */
+void cui_accessibility_serve_from_env(cui_ctx *ui) {
+    const char *p = getenv("CUI_ACCESSIBILITY_SOCKET");
+    if (p && *p) cui_accessibility_serve(ui, p);
 }
 
 /* one snapshot frame into the wire buffer; returns its length */
@@ -203,35 +238,66 @@ static size_t cui__sem_snap_frame(cui_ctx *ui) {
     return o;
 }
 
-/* read action frames from one client; queue what they carry */
-static void cui__sem_read_client(cui_ctx *ui, int fd) {
+/* Queue one decoded ACT frame's payload. Returns false when the frame is malformed. */
+static bool cui__sem_queue_frame(cui_ctx *ui, const unsigned char *p, uint32_t plen) {
+    if (plen < 8 + 4 + 8 + 2) return false;
+    uint64_t id; uint32_t action; double value; uint16_t tl;
+    memcpy(&id, p, 8);
+    memcpy(&action, p + 8, 4);
+    memcpy(&value, p + 12, 8);
+    memcpy(&tl, p + 20, 2);
+    /* the declared text must fit inside the payload after the 22-byte header */
+    if ((uint32_t)tl > plen - 22) return false;
+    char *text = (char *)malloc((size_t)tl + 1);
+    if (!text) return false;
+    memcpy(text, p + 22, tl);
+    text[tl] = 0;
+    cui_semantic_request req = { id, (cui_semantic_action)action, text, value };
+    bool ok = cui_accessibility_perform(ui, &req);
+    free(text);
+    return ok;
+}
+
+/* read action frames from one client into its receive buffer; queue complete frames,
+ * retain an incomplete suffix, and bound the work done per frame */
+static void cui__sem_read_client(cui_ctx *ui, cui__sem_client *c) {
     unsigned char buf[512];
+    int budget = CUI_SEM_RX_BUDGET;
+    int acts = 0;
+    bool more = false;
     for (;;) {
-        ssize_t got = recv(fd, buf, sizeof buf, MSG_DONTWAIT);
-        if (got <= 0) break;
-        size_t o = 0;
-        while (o + 9 <= (size_t)got) {
-            uint32_t magic; uint8_t type; uint32_t plen;
-            memcpy(&magic, buf + o, 4); o += 4;
-            type = buf[o]; o += 1;
-            memcpy(&plen, buf + o, 4); o += 4;
-            if (magic != CUI_A11Y_MAGIC || type != CUI_A11Y_ACT || o + plen > (size_t)got) break;
-            if (plen >= 8 + 4 + 8 + 2) {
-                uint64_t id; uint32_t action; double value; uint16_t tl;
-                memcpy(&id, buf + o, 8);
-                memcpy(&action, buf + o + 8, 4);
-                memcpy(&value, buf + o + 12, 8);
-                memcpy(&tl, buf + o + 20, 2);
-                char text[64];
-                size_t tn = tl < sizeof text - 1 ? tl : (uint16_t)(sizeof text - 1);
-                memcpy(text, buf + o + 22, tn);
-                text[tn] = 0;
-                cui_semantic_request req = { id, (cui_semantic_action)action, text, value };
-                cui_accessibility_perform(ui, &req);
-            }
-            o += plen;
+        if (budget <= 0) { more = true; break; }
+        size_t want = (size_t)budget < sizeof buf ? (size_t)budget : sizeof buf;
+        ssize_t got = recv(c->fd, buf, want, MSG_DONTWAIT);
+        if (got < 0) break;
+        if (got == 0) break;
+        budget -= (int)got;
+        /* append to the per-client buffer so a frame split across reads is reassembled */
+        if (c->rx_n + (size_t)got > c->rx_cap) {
+            c->rx_cap = c->rx_cap ? c->rx_cap * 2 : 512;
+            while (c->rx_cap < c->rx_n + (size_t)got) c->rx_cap *= 2;
+            c->rx = cui__realloc(ui, c->rx, c->rx_cap);
         }
+        memcpy(c->rx + c->rx_n, buf, (size_t)got);
+        c->rx_n += (size_t)got;
+        /* parse only complete frames; keep an incomplete tail */
+        size_t o = 0;
+        while (o + 9 <= c->rx_n) {
+            uint32_t magic; uint8_t type; uint32_t plen;
+            memcpy(&magic, c->rx + o, 4);
+            type = c->rx[o + 4];
+            memcpy(&plen, c->rx + o + 5, 4);
+            if (magic != CUI_A11Y_MAGIC || type != CUI_A11Y_ACT) { o = c->rx_n; break; }   /* not ours: drop */
+            if (plen > 0x100000) { o = c->rx_n; break; }   /* absurd: resync */
+            if (o + 9 + plen > c->rx_n) break;   /* incomplete: retain the suffix */
+            if (acts < CUI_SEM_ACT_BUDGET) { cui__sem_queue_frame(ui, c->rx + o + 9, plen); acts++; }
+            else more = true;
+            o += 9 + plen;
+        }
+        if (o) { memmove(c->rx, c->rx + o, c->rx_n - o); c->rx_n -= o; }
+        if (got < (ssize_t)want) break;   /* drained what was available */
     }
+    if (more) cui__wakeup_after(ui, 0.0f);   /* unread data remains: continue on a later frame */
 }
 
 void cui__sem_end_frame(cui_ctx *ui) {
@@ -247,13 +313,33 @@ void cui__sem_end_frame(cui_ctx *ui) {
     int fd = accept(ui->sem_listen, NULL, NULL);
     if (fd >= 0) {
         fcntl(fd, F_SETFL, O_NONBLOCK);
-        if (ui->sem_clients < CUI_SEM_CLIENTS) ui->sem_cli[ui->sem_clients++] = fd;
-        else close(fd);
+        if (ui->sem_clients < CUI_SEM_CLIENTS) {
+            cui__sem_client *c = &ui->sem_cli[ui->sem_clients++];
+            c->fd = fd; c->rx = NULL; c->rx_n = c->rx_cap = 0; c->tx = NULL; c->tx_n = c->tx_off = 0;
+        } else close(fd);
     }
     size_t n = cui__sem_snap_frame(ui);
     for (int i = ui->sem_clients - 1; i >= 0; i--) {
-        ssize_t put = send(ui->sem_cli[i], ui->sem_wire, n, MSG_NOSIGNAL);
-        if (put <= 0) { close(ui->sem_cli[i]); ui->sem_cli[i] = ui->sem_cli[--ui->sem_clients]; }
-        else cui__sem_read_client(ui, ui->sem_cli[i]);
+        cui__sem_client *c = &ui->sem_cli[i];
+        /* send the pending frame first; only start a new snapshot when it is complete */
+        if (c->tx_n == 0) {
+            if (c->tx_cap < n) { c->tx_cap = n; c->tx = cui__realloc(ui, c->tx, n); }
+            memcpy(c->tx, ui->sem_wire, n);
+            c->tx_n = n; c->tx_off = 0;
+        }
+        while (c->tx_off < c->tx_n) {
+            ssize_t put = send(c->fd, c->tx + c->tx_off, c->tx_n - c->tx_off, MSG_NOSIGNAL | MSG_DONTWAIT);
+            if (put > 0) { c->tx_off += (size_t)put; continue; }
+            if (put < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) break;   /* resume next frame */
+            close(c->fd); cui__free(ui, c->rx); cui__free(ui, c->tx);
+            ui->sem_cli[i] = ui->sem_cli[--ui->sem_clients];
+            break;
+        }
+        if (c->tx_off >= c->tx_n) { c->tx_n = 0; c->tx_off = 0; }   /* frame done; next frame appends */
+        cui__sem_read_client(ui, c);
     }
+    /* serve while the app is idle: a bounded polling wakeup keeps the socket serviced */
+    cui__wakeup_after(ui, 0.05f);
 }
+
+#endif /* CUI_ACCESSIBILITY */

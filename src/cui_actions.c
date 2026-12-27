@@ -304,6 +304,7 @@ bool cui_confirm_button_ex(cui_ctx *ui, const char *label, const cui_confirm_opt
     cui__sem_record(ui, id, CUI_SEMANTIC_BUTTON, label, disabled ? 0 : CUI_SEM_ENABLED, NULL);
     cui__confirm_state *st = cui_state(ui, id ^ 0xC0F1u, sizeof *st);
     cui_interact r = cui__interact(ui, id, CUI_IF_FOCUSABLE);
+    { const char *sa; double sv; int sa_act = cui__sem_poll(ui, id, &sa, &sv); if (sa_act != -1 && (sa_act & CUI_SEMANTIC_ACTIVATE)) r.clicked = true; }
     bool fire = false;
     if (st->armed) {
         bool expired = ui->time - st->armed_at > timeout;

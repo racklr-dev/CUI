@@ -287,7 +287,8 @@ bool cui_menu_item_ex(cui_ctx *ui, const char *label, const cui_menu_item_opts *
     if (o->checked) cui__icon_node(ui, CUI_ICON_CHECK, 16, CUI_C(ui, FOREGROUND));
     cui__close(ui);
     const char *sa0; double sv0;
-    bool sem_act = cui__sem_poll(ui, id, &sa0, &sv0) == CUI_SEMANTIC_ACTIVATE;
+    int sa0_act = cui__sem_poll(ui, id, &sa0, &sv0);
+    bool sem_act = sa0_act != -1 && (sa0_act & CUI_SEMANTIC_ACTIVATE);
     bool chosen = !disabled && (r.clicked || sem_act || (hl && cui_key_pressed(ui, CUI_KEY_ENTER)));
     if (chosen) {
         cui__close_all_popups(ui);
@@ -342,6 +343,7 @@ bool cui_select_ex(cui_ctx *ui, const char *id_str, const char *const *items, in
     cui_interact r = cui__interact(ui, id, CUI_IF_FOCUSABLE);
     cui_pop_disabled(ui);
     bool open = p && p->open;
+    { const char *sa; double sv; int sa_act = cui__sem_poll(ui, id, &sa, &sv); if (sa_act != -1 && (sa_act & CUI_SEMANTIC_ACTIVATE) && !disabled) r.clicked = true; }
     if (r.clicked && p && !(open && r.keyboard_activate)) {   /* Enter on an open list picks the item */
         cui__popup_set(ui, pid, !open);
         p->at_mouse = false;
@@ -878,13 +880,15 @@ static void cui__modal_end(cui_ctx *ui, int kind) {
 }
 
 bool cui_dialog_begin(cui_ctx *ui, const char *title, bool *open, const cui_dialog_opts *o) {
-    cui__sem_record(ui, cui_make_id(ui, title), CUI_SEMANTIC_DIALOG, title, CUI_SEM_ENABLED, NULL);
     cui_dialog_opts d;
     memset(&d, 0, sizeof d);
     if (!o) o = &d;
     cui_id id = cui_make_id(ui, title) ^ 0xD1A106u;
-    return cui__modal_begin(ui, id, title, open, o->description, o->width > 0 ? o->width : 440, o->persistent, !o->no_close_button, 0, CUI_SIDE_RIGHT,
+    bool built = cui__modal_begin(ui, id, title, open, o->description, o->width > 0 ? o->width : 440, o->persistent, !o->no_close_button, 0, CUI_SIDE_RIGHT,
                              (o->draggable ? CUI__GRIP_DRAG : 0) | (o->resizable ? CUI__GRIP_RESIZE : 0));
+    /* record only when the dialog was built, at the panel's actual layout id so bounds resolve */
+    if (built) cui__sem_record(ui, id ^ 0x9A4Eu, CUI_SEMANTIC_DIALOG, title, CUI_SEM_ENABLED, NULL);
+    return built;
 }
 
 void cui_dialog_end(cui_ctx *ui) { cui__modal_end(ui, 0); }

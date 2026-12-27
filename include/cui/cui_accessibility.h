@@ -140,10 +140,17 @@ CUI_API void cui_semantics_record(cui_ctx *ui, cui_id id, cui_semantic_role role
 /** Serve the tree over an AF_UNIX socket at socket_path for an out-of-process
  * adapter (tools/cui-atspi-adapter): each frame CUI writes a snapshot frame
  * to every connected adapter and reads action frames back, calling
- * cui_accessibility_perform. NULL or "" stops. The path also comes from the
- * CUI_ACCESSIBILITY_SOCKET environment variable when the app does not set
- * one. Adapters never see D-Bus; the app never sees a adapter's protocol. */
+ * cui_accessibility_perform. NULL or "" stops service and returns; it does not
+ * fall back to the environment. To start from the CUI_ACCESSIBILITY_SOCKET
+ * environment variable when the app sets none, call
+ * cui_accessibility_serve_from_env. Adapters never see D-Bus; the app never
+ * sees a adapter's protocol. */
 CUI_API void cui_accessibility_serve(cui_ctx *ui, const char *socket_path);
+
+/** Start service from CUI_ACCESSIBILITY_SOCKET when it is set and non-empty;
+ * a no-op otherwise. Distinct from cui_accessibility_serve so an explicit stop
+ * is not overridden by the environment. */
+CUI_API void cui_accessibility_serve_from_env(cui_ctx *ui);
 
 #ifdef __cplusplus
 }
