@@ -88,6 +88,7 @@ bool cui_data_grid_begin_ex(cui_ctx *ui, const char *id_str, const cui_grid_colu
     b->id = cui_make_id(ui, id_str);
     b->sid = b->id ^ CUI__GRID_SCROLL;
     b->cols = cols; b->ncols = ncols; b->nrows = nrows; b->o = *o;
+    cui__sem_record(ui, b->id, CUI_SEMANTIC_TABLE, NULL, CUI_SEM_ENABLED, NULL);
     b->row_h = o->row_height > 0 ? o->row_height : 40;
     b->row = -1;
     cui__grid_state *st = cui_state(ui, b->id, sizeof *st);

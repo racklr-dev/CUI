@@ -683,6 +683,7 @@ typedef struct cui_text_opts {
     cui_size width;
     float line_height;         /* multiplier, default 1.45 */
     cui_direction direction;   /* inherited; AUTO examines this text */
+    float weight;              /* font weight hint; 0 = default (reserved) */
 } cui_text_opts;
 
 CUI_API void cui_text_ex(cui_ctx *ui, const char *text, const cui_text_opts *opts);
@@ -1479,6 +1480,7 @@ typedef struct cui_confirm_opts {
     cui_button_variant variant;   /* resting look, default secondary */
     cui_control_size size;
     float timeout;                /* seconds before it disarms, default 3 */
+    bool disabled;                /* explicit disable, OR'd with cui_is_disabled */
 } cui_confirm_opts;
 CUI_API bool cui_confirm_button_ex(cui_ctx *ui, const char *label, const cui_confirm_opts *opts);
 

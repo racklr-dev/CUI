@@ -17,6 +17,12 @@ add_executable(cui_test_component_input test_component_input.c)
 target_link_libraries(cui_test_component_input PRIVATE cui::cui)
 add_test(NAME cui_test_component_input COMMAND cui_test_component_input)
 
+if(CUI_ACCESSIBILITY)
+    add_executable(cui_test_accessibility test_accessibility.c)
+    target_link_libraries(cui_test_accessibility PRIVATE cui::cui)
+    add_test(NAME cui_test_accessibility COMMAND cui_test_accessibility)
+endif()
+
 add_executable(cui_test_file_places test_file_places.c)
 target_link_libraries(cui_test_file_places PRIVATE cui::cui)
 add_test(NAME cui_test_file_places COMMAND cui_test_file_places)

@@ -254,6 +254,7 @@ bool cui_menu_item_ex(cui_ctx *ui, const char *label, const cui_menu_item_opts *
     cui_push_disabled(ui, o->disabled);
     cui_interact r = cui__interact(ui, id, 0);
     cui_pop_disabled(ui);
+    cui__sem_record(ui, id, CUI_SEMANTIC_MENU_ITEM, label, disabled ? 0 : CUI_SEM_ENABLED, NULL);
     if (r.hovered && nav && (ui->mx != ui->pmx || ui->my != ui->pmy || !nav->keyboard)) { nav->highlight = index; nav->keyboard = false; }
     bool hl = nav && nav->highlight == index && !disabled;
     cui__item_state *st = cui_state(ui, id, sizeof *st);
@@ -285,7 +286,9 @@ bool cui_menu_item_ex(cui_ctx *ui, const char *label, const cui_menu_item_opts *
     }
     if (o->checked) cui__icon_node(ui, CUI_ICON_CHECK, 16, CUI_C(ui, FOREGROUND));
     cui__close(ui);
-    bool chosen = !disabled && (r.clicked || (hl && cui_key_pressed(ui, CUI_KEY_ENTER)));
+    const char *sa0; double sv0;
+    bool sem_act = cui__sem_poll(ui, id, &sa0, &sv0) == CUI_SEMANTIC_ACTIVATE;
+    bool chosen = !disabled && (r.clicked || sem_act || (hl && cui_key_pressed(ui, CUI_KEY_ENTER)));
     if (chosen) {
         cui__close_all_popups(ui);
         ui->kpressed[CUI_KEY_ENTER] = 0;
@@ -391,6 +394,8 @@ bool cui_select_ex(cui_ctx *ui, const char *id_str, const char *const *items, in
     ui->nodes[t].w = CUI_FILL;
     cui__icon_node(ui, CUI_ICON_CHEVRONS_UP_DOWN, 16, CUI_C(ui, TEXT_MUTED));
     cui__close(ui);
+    cui__sem_record(ui, id, CUI_SEMANTIC_COMBO_BOX, o->label ? o->label : id_str,
+                    (uint8_t)((open ? CUI_SEM_EXPANDED : 0) | (disabled ? 0 : CUI_SEM_ENABLED)), NULL);
     if (r.focus_visible) {
         float *fa = cui__frame_alloc(ui, sizeof(float));
         *fa = 1;
@@ -873,6 +878,7 @@ static void cui__modal_end(cui_ctx *ui, int kind) {
 }
 
 bool cui_dialog_begin(cui_ctx *ui, const char *title, bool *open, const cui_dialog_opts *o) {
+    cui__sem_record(ui, cui_make_id(ui, title), CUI_SEMANTIC_DIALOG, title, CUI_SEM_ENABLED, NULL);
     cui_dialog_opts d;
     memset(&d, 0, sizeof d);
     if (!o) o = &d;
