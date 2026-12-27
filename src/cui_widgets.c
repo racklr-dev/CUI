@@ -425,6 +425,9 @@ static bool cui__button_impl(cui_ctx *ui, cui_id id, const char *label, const ch
     }
     ui->last_id = id;
     ui->last_node = i;
+    uint32_t state = (disabled ? CUI_STATE_DISABLED : 0) | (o->selected ? CUI_STATE_SELECTED : 0) | (o->loading ? CUI_STATE_BUSY : 0);
+    int shown = cui__display_len(label);
+    cui__say(ui, i, CUI_ROLE_BUTTON, state, shown > 0 ? label : o->tooltip, shown > 0 ? shown : -1, NULL);
     if (o->tooltip) {
         if (o->shortcut) cui_tooltip(ui, cui__frame_printf(ui, "%s  \xc2\xb7  %s", o->tooltip, o->shortcut));
         else cui_tooltip(ui, o->tooltip);

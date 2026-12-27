@@ -109,6 +109,24 @@ A custom component can request a cursor with `cui_set_cursor` during submission
 or painting. The platform receives the last cursor requested that frame.
 The next frame starts with the arrow cursor.
 
+## Reading what is on screen
+
+A test, or a bridge to assistive technology, can ask what the components are instead of looking at pixels. It is off until you call `cui_semantics_enable`. From the next frame on, buttons, checkboxes and text fields say their role, name, state and value while they build:
+
+```c
+cui_semantics_enable(ui, true);
+/* ... after a frame ... */
+for (int i = 0; i < cui_semantics_count(ui); i++) {
+    const cui_semantics_node *n = cui_semantics_at(ui, i);
+    if (n->role == CUI_ROLE_CHECKBOX && n->name)
+        printf("%s: %s\n", n->name, n->state & CUI_STATE_CHECKED ? "checked" : "not checked");
+}
+```
+
+The result is that of the last finished frame. It stays valid until the next `cui_end_frame`, or until you turn it off or destroy the context, so it can also be read while a frame is built, for example after `cui_app_frame` returns. It needs no window: `cui_create(NULL)` is enough. A password field never gives out its text, also while its eye button shows it. A component without a label or tooltip has no name (`NULL`): a placeholder is not one, and the clear button of a search field has none yet. Under an open dialog or sheet only its own components are listed.
+
+Other components say nothing yet, the text beside a control is not linked to it, and CUI has no bridge to a screen reader, so this alone does not make an app accessible.
+
 ## Touch input
 
 A touch platform can feed the raw multi-touch API beside or instead of the

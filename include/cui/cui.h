@@ -5514,6 +5514,54 @@ enum { CUI_SELECTION_NONE = -1, CUI_SELECTION_CLEARED = -2 };
 CUI_API int cui_selection_bar_ex(cui_ctx *ui, const char *id, int count, const cui_selection_action *actions, int action_count, const cui_selection_bar_opts *opts);
 
 /* ------------------------------------------------------------------------ */
+/* Semantics: what the components on screen are                             */
+/* ------------------------------------------------------------------------ */
+
+/* Components say what they are while they build, for whatever has to know it
+ * without looking at pixels: a test, or a bridge to assistive technology. CUI
+ * has no such bridge yet, so this alone gives an app no screen reader support.
+ * Buttons, checkboxes and text fields say it so far. */
+typedef enum cui_role {
+    CUI_ROLE_BUTTON = 1,
+    CUI_ROLE_CHECKBOX,
+    CUI_ROLE_TEXT_FIELD
+} cui_role;   /* more will come: skip a role you do not know */
+
+enum {
+    CUI_STATE_DISABLED  = 1 << 0,
+    CUI_STATE_FOCUSED   = 1 << 1,   /* at most one node; it keeps the focus while the window is in the background */
+    CUI_STATE_CHECKED   = 1 << 2,
+    CUI_STATE_MIXED     = 1 << 3,   /* an indeterminate checkbox, instead of checked */
+    CUI_STATE_SELECTED  = 1 << 4,
+    CUI_STATE_BUSY      = 1 << 5,   /* a loading button: it takes the focus but no click */
+    CUI_STATE_READ_ONLY = 1 << 6,
+    CUI_STATE_MULTILINE = 1 << 7,
+    CUI_STATE_PASSWORD  = 1 << 8,   /* value is always NULL, also while the field shows its text */
+    CUI_STATE_INVALID   = 1 << 9,   /* the field has an error */
+    CUI_STATE_OFFSCREEN = 1 << 10   /* built, but scrolled or clipped out of view */
+};
+
+typedef struct cui_semantics_node {
+    cui_id id;            /* unique in this context only; cui_focus_id takes it */
+    cui_role role;
+    uint32_t state;       /* CUI_STATE_* */
+    cui_rect bounds;      /* the part in view, in window points; empty when offscreen */
+    const char *name;     /* the label, or an icon button's tooltip; NULL when it has neither */
+    const char *value;    /* a text field's text; NULL for a password and for other roles */
+} cui_semantics_node;
+
+/* Off by default. The first result comes from the next frame that begins. */
+CUI_API void cui_semantics_enable(cui_ctx *ui, bool enabled);
+/* The components of the last finished frame, in the order they were built, a field
+ * before the buttons inside it. Under an open dialog or sheet only its own are
+ * there, as with Tab. Call them at any time, also while the next frame is built:
+ * nodes and strings are CUI's copies and stay valid until the next cui_end_frame,
+ * cui_semantics_enable(ui, false) or cui_destroy. cui_semantics_at is NULL past
+ * the end. */
+CUI_API int cui_semantics_count(cui_ctx *ui);
+CUI_API const cui_semantics_node *cui_semantics_at(cui_ctx *ui, int index);
+
+/* ------------------------------------------------------------------------ */
 /* Custom drawing                                                           */
 /* ------------------------------------------------------------------------ */
 

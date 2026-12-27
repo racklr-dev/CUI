@@ -29,7 +29,7 @@ Those keep a tree of widgets, and they are far more mature. They have screen rea
 
 ## What can it not do?
 
-- **Screen readers.** There is no accessibility tree. Blind users cannot use a CUI app.
+- **Screen readers.** Buttons, checkboxes and text fields can [say what they are](integration.md#reading-what-is-on-screen), but nothing hands that to a screen reader yet. Blind users cannot use a CUI app.
 - **All of the keyboard.** Most components work from the keyboard and each page lists the keys. Some still need a pointer, such as the rating and the reorderable list; the [README](../README.md#limitations) lists them.
 - **Complex scripts everywhere.** Arabic-script shaping and bidirectional text are an optional, experimental build option for static text and single-line text fields; editing such text in a multi-line text area is not supported. CJK draws once you call `cui_font_add_system_fallback` or set `cui_ctx_desc.load_system_cjk`; the built-in fonts stay Latin-only so that apps without CJK text don't pay for the face.
 - **Inline input-method composition.** The text being composed shows in the system's window, not in the field.

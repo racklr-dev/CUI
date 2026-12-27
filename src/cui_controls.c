@@ -143,8 +143,11 @@ bool cui_checkbox_ex(cui_ctx *ui, const char *label, bool *value, const cui_chec
     cui_id id = cui_make_id(ui, label) ^ 0xC0EC0001u;
     bool dis;
     cui_interact r = cui__toggle_row(ui, id, 0, *value, label, o, &dis);
-    if (r.clicked && !dis) { *value = !*value; return true; }
-    return false;
+    bool toggled = r.clicked && !dis;
+    if (toggled) *value = !*value;
+    uint32_t state = o && o->indeterminate ? CUI_STATE_MIXED : *value ? CUI_STATE_CHECKED : 0;
+    cui__say(ui, ui->last_node, CUI_ROLE_CHECKBOX, state | (dis ? CUI_STATE_DISABLED : 0), label, cui__display_len(label), NULL);
+    return toggled;
 }
 
 bool cui_switch_ex(cui_ctx *ui, const char *label, bool *value, const cui_check_opts *o) {

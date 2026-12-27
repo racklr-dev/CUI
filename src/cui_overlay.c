@@ -1849,6 +1849,7 @@ int cui_command_palette(cui_ctx *ui, bool *open, const cui_command *cmds, int co
     rn->dir = CUI_STACK; rn->align = CUI_ALIGN_CENTER; rn->justify = CUI_JUSTIFY_START;
     rn->pad[0] = CUI_MAX(24.0f, ui->vh * 0.14f);
     if (!is_open) cui_push_disabled(ui, true);
+    if (ui->semantics) ui->semantics->quiet = !is_open;
     cui_push_id(ui, "#palette");
     int panel = cui__node_new(ui, id ^ 0x9A4Eu);
     cui_node *pn = &ui->nodes[panel];
@@ -1981,6 +1982,7 @@ int cui_command_palette(cui_ctx *ui, bool *open, const cui_command *cmds, int co
     cui__close(ui);  /* panel */
     cui_pop_id(ui);
     if (!is_open) cui_pop_disabled(ui);
+    if (ui->semantics) ui->semantics->quiet = false;
     cui__float_end(ui);
     if (chosen >= 0 && open) { *open = false; ui->kpressed[CUI_KEY_ENTER] = 0; }
     if (!open || !*open) st->was_open = false;   /* closed by this call: the query reads "", and reopening starts empty */

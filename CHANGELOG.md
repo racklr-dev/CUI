@@ -6,6 +6,7 @@ What changed in CUI, newest first. Every component mentioned here runs live in t
 
 ### Added
 
+- `cui_semantics_enable`, `cui_semantics_count` and `cui_semantics_at` tell a test or a bridge what is on screen: role, name, state, value and place of buttons, checkboxes and text fields. A password is never given out. Screen readers are not supported yet: this is the first part of it. See [Reading what is on screen](docs/integration.md#reading-what-is-on-screen) ([#229](https://github.com/yappologistic/CUI/issues/229)).
 - Table, data grid, tree table: `clearable` in `cui_table_sort` lets a header clear the sorting. Its clicks go through low to high, high to low and unsorted (`column` is -1) ([#274](https://github.com/yappologistic/CUI/pull/274), [#273](https://github.com/yappologistic/CUI/issues/273)).
 - Text fields (`cui_input`, `cui_search` and `cui_textarea`) take `.badge` and `.badge_tone` in `cui_input_opts`, drawing a small tinted badge at the trailing edge of the field (after `suffix` and before trailing action buttons). See [Text field](docs/components.md#text-field) ([#307](https://github.com/yappologistic/CUI/pull/307), [#306](https://github.com/yappologistic/CUI/issues/306)).
 - Month calendar: with `.movable`, events can be dragged to another day. `cui_month_result` reports the event and the number of days in `moved` and `moved_days`, and Esc gives the drag up ([#266](https://github.com/yappologistic/CUI/pull/266), [#265](https://github.com/yappologistic/CUI/issues/265)).

@@ -17,6 +17,7 @@
  *   per id state                     cui_core.c (cui_state, garbage collection)
  *   interaction                      cui_core.c (hit testing, focus, cui__interact)
  *   popups and toasts                cui_overlay.c
+ *   semantics                        cui_semantics.c (what components say they are)
  *   the context                      struct cui_ctx: everything one context owns
  *   theme                            cui_theme.c, plus cui__fs and cui__emphasis
  *   user-facing text                 cui_strings.c (month and weekday names, for translation)
@@ -584,11 +585,24 @@ typedef struct cui__vlist_build { int count; float row_h; int first; } cui__vlis
 #define CUI_PARENT_STACK 256
 
 struct cui__emoji;
+
+/* ---- semantics (cui_semantics.c) ---- */
+/* Set while the app wants to know what is on screen. The core and the components go through these
+ * pointers only, so an app that does not ask links none of it. */
+typedef struct cui__sem_hooks {
+    void (*begin)(cui_ctx *ui);
+    void (*say)(cui_ctx *ui, int node, cui_role role, uint32_t state, const char *name, int name_len, const char *value);
+    void (*finish)(cui_ctx *ui);
+    void (*free)(cui_ctx *ui);
+    bool quiet;   /* what builds now fades out: it is no longer there to use */
+} cui__sem_hooks;
+
 struct cui_ctx {
     struct cui__emoji *emoji;   /* color emoji: font, cache and data (cui_emoji.c) */
     /* set by cui_emoji.c when emoji are first used, so the core does not link it in:
      * 0 a frame begins, 1 the renderer changes, 2 the context goes */
     void (*emoji_hook)(cui_ctx *ui, int what);
+    cui__sem_hooks *semantics;  /* NULL unless cui_semantics_enable is on */
     cui_allocator alloc;
     cui_renderer_iface renderer;
     cui_platform_iface platform;
@@ -853,6 +867,15 @@ struct cui_ctx {
     int text_fx_base;              /* byte offset of the line being drawn */
     float text_fx_line_y;
 };
+
+/* ---- semantics ---- */
+/** A component says what its node is while it builds; the node has the component's id, and its place in
+ * the order counts, not when this is called. name is the text a person knows it by, name_len bytes
+ * of it as for cui__text_node (cui__display_len for a label, which may end in "##key"; -1 for all of
+ * it), and value what it holds; both are copied. Focus and place are added when the frame ends. */
+static inline void cui__say(cui_ctx *ui, int node, cui_role role, uint32_t state, const char *name, int name_len, const char *value) {
+    if (ui->semantics) ui->semantics->say(ui, node, role, state, name, name_len, value);
+}
 
 /* ---- theme ---- */
 void cui__theme_init(cui_ctx *ui, cui_theme_mode mode, cui_accent accent);

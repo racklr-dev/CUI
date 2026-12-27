@@ -269,6 +269,7 @@ void cui_destroy(cui_ctx *ui) {
     cui__free(ui, ui->ime.doc);
     ui->ime.doc = NULL; ui->ime.doc_cap = 0;
     if (ui->emoji_hook) ui->emoji_hook(ui, 2);
+    if (ui->semantics) ui->semantics->free(ui);
     cui__fonts_shutdown(ui);
     for (int i = 0; i < ui->state_count; i++) {
         if (ui->states[i].dtor && ui->states[i].data) ui->states[i].dtor(ui, ui->states[i].data);
@@ -1480,6 +1481,7 @@ void cui_begin_frame(cui_ctx *ui, float dt) {
     cui__theme_update(ui);
     cui__fonts_begin_frame(ui);
     if (ui->emoji_hook) ui->emoji_hook(ui, 0);
+    if (ui->semantics) ui->semantics->begin(ui);
     cui__draw_reset(ui);
 
     ui->node_count = 0;
@@ -1564,6 +1566,7 @@ void cui_end_frame(cui_ctx *ui) {
             ui->component_input.focus_request = 0;
         }
     }
+    if (ui->semantics) ui->semantics->finish(ui);
     /* IME document mirror: a fresh copy of the focused edit's document each frame, handed
      * to the platform over the set_edit_doc hook. Nothing is retained in the struct: the
      * hook's copy is the only thing that escapes the frame. */
